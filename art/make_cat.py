@@ -10,13 +10,14 @@ from PIL import Image
 
 from face import COLOURS, face
 
-W, H = 80, 72
+W, H = 88, 72
+LEFT = 4  # spare columns left of x = 0, so cheek fur is never cut off
 NEAR = ((1, 0), (-1, 0), (0, 1), (0, -1))
 
 
 def disc(cx, cy, rx, ry):
     return {
-        (x, y) for x in range(W) for y in range(H)
+        (x, y) for x in range(-LEFT, W - LEFT) for y in range(H)
         if ((x - cx) / rx) ** 2 + ((y - cy) / ry) ** 2 <= 1
     }
 
@@ -75,7 +76,7 @@ class Frame:
         self.px = {}
 
     def put(self, x, y, c):
-        if 0 <= x < W and 0 <= y < H:
+        if -LEFT <= x < W - LEFT and 0 <= y < H:
             self.px[(x, y)] = c
 
     def part(self, mask, fill="W", shade="S", sx=2, sy=3):
@@ -105,26 +106,42 @@ class Frame:
                     self.put(x, y, c)
 
     def face(self, ox, oy, eyes="open"):
+        """The logo face, with fluffy cheeks and chin added around the outside."""
+        fur = disc(ox + 20, oy + 23, 16.5, 10.5)
+        for x, y, dx, dy in ((14.5, 18, 5, 1), (14.5, 22, 5.5, 2.5), (13, 26, 5, 3.5),
+                             (10, 29, 3, 5), (5, 31, 1.5, 5.5), (0, 32, 0, 6.5)):
+            for s in (1, -1):
+                fur |= tuft(ox + 20 + s * x, oy + y, s * dx, dy, 3 if y < 28 else 4)
+        body = {p for p, c in self.px.items() if c != "K"}
+        self.part(fur, sx=1, sy=2)
+        for x, y in body - fur:  # a soft grey edge where the chin rests on her chest
+            if y > oy + 28 and self.px[(x, y)] == "K":
+                self.put(x, y, "T")
         for y, row in enumerate(face(eyes)):
             for x, c in enumerate(row):
-                if c != ".":
+                side = min(x, 40 - x)
+                if c == "K" and (ox + x, oy + y) in fur and ((side < 5 and y > 15) or y > 28):
+                    c = "W"  # fur covers the logo's round outline and whisker tips
+                if c != "." and not (c == "K" and y > 20 and side < 5):
                     self.put(ox + x, oy + y, c)
+        for x in (-7, 0, 7):  # soft marks under the mouth
+            self.fur((ox + 20 + x, oy + 33 - abs(x) // 4))
 
     def image(self):
         im = Image.new("RGBA", (W, H))
         for (x, y), c in self.px.items():
             v = COLOURS[c]
-            im.putpixel((x, y), tuple(int(v[i:i + 2], 16) for i in (1, 3, 5)) + (255,))
+            im.putpixel((x + LEFT, y), tuple(int(v[i:i + 2], 16) for i in (1, 3, 5)) + (255,))
         return im
 
 
 def sit(eyes="open", sway=0.0):
     f = Frame()
     f.part(fluffy_tail(curve((44, 64), (66, 67), (70, 54), (64 + sway, 42)), 5, 5.8))
-    body = disc(33, 47, 17, 11.5) | disc(23.5, 59, 10, 9) | disc(42.5, 59, 10, 9) | disc(33, 57, 12, 11)
+    body = disc(33, 47, 17, 11.5) | disc(23.5, 59, 10, 9) | disc(42.5, 59, 10, 9) | disc(33, 53, 18, 8)
     for s in (1, -1):                         # thick double coat, chest then hips
-        for x, y, dx, dy in ((12, 40, 5, 0.5), (14, 44, 5.5, 2), (14, 48, 5.5, 3.5), (13, 52, 4.5, 4),
-                             (16, 58, 4, 2.5), (16, 62, 3.5, 2.5)):
+        for x, y, dx, dy in ((12, 40, 5, 0.5), (14, 44, 5.5, 2), (15, 48, 5, 3), (16, 52, 4.5, 3),
+                             (16, 56, 4.5, 3), (16.5, 60, 4, 2.5)):
             body |= tuft(33 + s * x, y, s * dx, dy, 3)
     f.part(body)
     for s in (1, -1):                         # round back legs
@@ -141,6 +158,8 @@ def sit(eyes="open", sway=0.0):
     f.hem((29, 43), (31, 47), (33, 43), (35, 47), (37, 43), c="S")
     f.hem((18, 47), (21, 52), (23, 48), (26, 55), (28, 51), (30, 57), (32, 53), (33, 59),
           (34, 53), (36, 57), (38, 51), (40, 55), (43, 48), (45, 52), (48, 47))
+    for s in (1, -1):                         # fur between the chest and the legs
+        f.hem(*((33 + s * x, y) for x, y in ((17, 52), (15, 55), (13, 52), (11, 56), (9, 53))), c="S")
     f.hem((24, 47), (26, 50), (28, 47), c="S")
     f.hem((38, 47), (40, 50), (42, 47), c="S")
     f.face(12, 3, eyes)
@@ -197,7 +216,7 @@ def sleep(breath):
     f.part(body)
     f.fur((50, 48 - int(top)), (59, 50 - int(top)), (53, 54), (66, 54))
     f.part(fluffy_tail(curve((73, 58), (76, 65), (60, 64.5), (48, 64)), 3.8, 4.2), sy=2)
-    f.face(0, 33, "closed")
+    f.face(0, 31, "closed")
     return f
 
 

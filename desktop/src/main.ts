@@ -1,7 +1,7 @@
 import { getCurrentWindow } from "@tauri-apps/api/window";
 import sheetUrl from "./assets/cat.png";
 
-const FRAME_WIDTH = 80;
+const FRAME_WIDTH = 88;
 const FRAME_HEIGHT = 72;
 
 // Each step is [frame, milliseconds]. `row` is the animation's row in cat.png.
