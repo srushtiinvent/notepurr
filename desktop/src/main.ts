@@ -1,55 +1,207 @@
-import { getCurrentWindow } from "@tauri-apps/api/window";
-import sheetUrl from "./assets/cat.png";
+import { invoke } from "@tauri-apps/api/core";
+import { LogicalPosition } from "@tauri-apps/api/dpi";
+import { listen } from "@tauri-apps/api/event";
+import { currentMonitor, getCurrentWindow, primaryMonitor } from "@tauri-apps/api/window";
+import { type Action, fall, HURRY, nextAction, SLEEP_AFTER, stepTowards, walkStep } from "../../core/cat.ts";
+import { play } from "./sprite";
 
-const FRAME_WIDTH = 88;
-const FRAME_HEIGHT = 72;
+const MOVE_EVERY = 33; // milliseconds between steps while she is moving
+const FALL_TIME = 450;
+const NAP_CHECK = 2_000; // how often she checks whether you are back
+const STAY = 5_000; // how long she stays where you put her or called her
 
-// Each step is [frame, milliseconds]. `row` is the animation's row in cat.png.
-const ANIMATIONS = {
-  sit: {
-    row: 0,
-    steps: [[0, 900], [1, 450], [0, 450], [2, 450], [0, 1400], [3, 140]],
-  },
-  walk: {
-    row: 1,
-    steps: [0, 1, 2, 3, 4, 5, 6, 7].map((frame) => [frame, 110]),
-  },
-  sleep: {
-    row: 2,
-    steps: [[0, 900], [1, 350], [2, 900], [1, 350]],
-  },
-};
-
+const cat = getCurrentWindow();
 const canvas = document.querySelector<HTMLCanvasElement>("#cat")!;
-const context = canvas.getContext("2d")!;
-const sheet = new Image();
-let timer = 0;
 
-function play(name: keyof typeof ANIMATIONS) {
-  const { row, steps } = ANIMATIONS[name];
-  let index = 0;
-  window.clearTimeout(timer);
+let position = { x: 0, y: 0 };
+let heldUntil = 0; // she stays where you put her until this time
+let called: { x: number; y: number } | null = null; // where you clicked on the desktop
+let wake = () => {}; // ends the current rest early
 
-  function step() {
-    const [frame, duration] = steps[index];
-    context.clearRect(0, 0, FRAME_WIDTH, FRAME_HEIGHT);
-    context.drawImage(
-      sheet,
-      frame * FRAME_WIDTH, row * FRAME_HEIGHT, FRAME_WIDTH, FRAME_HEIGHT,
-      0, 0, FRAME_WIDTH, FRAME_HEIGHT,
-    );
-    index = (index + 1) % steps.length;
-    timer = window.setTimeout(step, duration);
-  }
-  step();
+const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
+const held = () => performance.now() < heldUntil;
+const interrupted = () => held() || called !== null;
+
+/** Waits without checking the clock, so a resting cat costs almost nothing. */
+const pause = (ms: number) =>
+  new Promise<void>((resolve) => {
+    const timer = setTimeout(resolve, ms);
+    wake = () => {
+      clearTimeout(timer);
+      resolve();
+    };
+  });
+
+/** Where she can walk on the screen she is on, above the Dock or taskbar. */
+async function findFloor() {
+  const monitor = (await currentMonitor()) ?? (await primaryMonitor());
+  if (!monitor) return null;
+  const area = monitor.workArea;
+  const topLeft = area.position.toLogical(monitor.scaleFactor);
+  const size = area.size.toLogical(monitor.scaleFactor);
+  return {
+    left: topLeft.x,
+    top: topLeft.y,
+    right: topLeft.x + size.width - window.innerWidth,
+    y: topLeft.y + size.height - window.innerHeight,
+  };
 }
 
-sheet.onload = () => play("sit");
-sheet.src = sheetUrl;
+async function moveTo(x: number, y: number) {
+  position = { x, y };
+  await cat.setPosition(new LogicalPosition(x, y));
+}
+
+async function readPosition() {
+  const physical = await cat.outerPosition();
+  position = physical.toLogical(await cat.scaleFactor());
+}
+
+/** Drops her to the floor if you left her higher up. */
+async function land() {
+  const floor = await findFloor();
+  if (!floor) return;
+  const from = position.y;
+  const x = Math.min(floor.right, Math.max(floor.left, position.x));
+  if (Math.abs(from - floor.y) < 1 && x === position.x) return;
+  const start = performance.now();
+  let progress = 0;
+  while (progress < 1 && !interrupted()) {
+    progress = Math.min(1, (performance.now() - start) / FALL_TIME);
+    await moveTo(x, fall(from, floor.y, progress));
+    await sleep(16);
+  }
+}
+
+async function walk(action: Action) {
+  const floor = await findFloor();
+  if (!floor) return;
+  let { direction } = action;
+  let last = performance.now();
+  const end = last + action.duration;
+  play(direction === 1 ? "walk" : "walkLeft");
+
+  while (performance.now() < end && !interrupted()) {
+    await sleep(MOVE_EVERY);
+    if (interrupted()) break;
+    const now = performance.now();
+    const next = walkStep(position.x, direction, now - last, floor.left, floor.right);
+    last = now;
+    if (next.direction !== direction) {
+      direction = next.direction;
+      play(direction === 1 ? "walk" : "walkLeft");
+    }
+    await moveTo(next.x, floor.y);
+  }
+}
+
+/** Milliseconds since you last used the keyboard, mouse or trackpad. */
+const timeAway = () => invoke<number>("time_away");
+
+async function sit(action: Action) {
+  play("sit");
+  await pause(action.duration);
+}
+
+/** Naps until you touch the laptop, pick her up or call her. */
+async function nap() {
+  play("sleep");
+  while (!interrupted() && (await timeAway()) >= SLEEP_AFTER) await pause(NAP_CHECK);
+}
+
+/** Hurries to the place you clicked, so that her paws end up there. */
+async function comeTo(point: { x: number; y: number }) {
+  const floor = await findFloor();
+  if (!floor) return;
+  const goal = {
+    x: Math.min(floor.right, Math.max(floor.left, point.x - window.innerWidth / 2)),
+    y: Math.min(floor.y, Math.max(floor.top, point.y - window.innerHeight)),
+  };
+  play(goal.x >= position.x ? "walk" : "walkLeft", HURRY);
+  let last = performance.now();
+  let arrived = false;
+  while (!arrived && !interrupted()) {
+    await sleep(MOVE_EVERY);
+    if (interrupted()) return;
+    const now = performance.now();
+    const next = stepTowards(position, goal, now - last);
+    last = now;
+    arrived = next.arrived;
+    await moveTo(next.x, next.y);
+  }
+  if (interrupted()) return;
+  play("sit");
+  await pause(STAY);
+}
+
+/** Waits until you have let go of her and she has stayed a little while. */
+async function stayPut() {
+  play("sit");
+  while (held() && !called) {
+    await pause(heldUntil - performance.now());
+    if (await invoke<boolean>("mouse_is_down")) heldUntil = performance.now() + 1_000;
+  }
+  heldUntil = 0;
+  stopWatching?.();
+  stopWatching = null;
+  await readPosition();
+}
+
+async function live() {
+  const floor = await findFloor();
+  if (floor) await moveTo((floor.left + floor.right) / 2, floor.y);
+  let action: Action = { mood: "sit", direction: 1, duration: 3_000 };
+
+  for (;;) {
+    try {
+      if (action.mood === "walk") await walk(action);
+      else if (action.mood === "sleep") await nap();
+      else await sit(action);
+      action = nextAction(action.mood, await timeAway());
+
+      while (interrupted()) {
+        if (held()) await stayPut();
+        if (called) {
+          const point = called;
+          called = null;
+          await comeTo(point);
+        }
+        if (!interrupted()) await land();
+        action = { mood: "sit", direction: 1, duration: 3_000 };
+      }
+    } catch (error) {
+      console.error(error);
+      await sleep(1_000);
+    }
+  }
+}
+
+let stopWatching: (() => void) | null = null;
+
+/** Notices when you drag her. Only runs while you are holding her. */
+async function watchDrag() {
+  if (stopWatching) return;
+  stopWatching = () => {};
+  stopWatching = await cat.onMoved(() => {
+    heldUntil = performance.now() + STAY;
+  });
+}
 
 // Dragging the cat moves her whole window.
 canvas.addEventListener("mousedown", (event) => {
-  if (event.button === 0) {
-    void getCurrentWindow().startDragging();
-  }
+  if (event.button !== 0) return;
+  heldUntil = performance.now() + STAY;
+  called = null;
+  play("sit");
+  wake();
+  void watchDrag();
+  void cat.startDragging();
 });
+
+// Click the empty desktop and she comes to you.
+void listen<[number, number]>("desktop-click", ({ payload: [x, y] }) => {
+  called = { x, y };
+  wake();
+});
+
+void live();

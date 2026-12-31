@@ -10,11 +10,12 @@ COLOURS = {
     "B": "#ffdfe5",  # blush
     "Y": "#b97f12",  # dark yellow eye
     "U": "#2f86cc",  # blue eye
+    "Z": "#8ea2e0",  # sleepy letter
 }
 
-# Eye colours as you see them on screen: (left, right).
-# Her own left eye is yellow and her right eye is blue.
-EYES = ("U", "Y")
+# Eye colours as you see them on screen: (left, right). "K" is black, like the logo.
+# For odd eyes use ("U", "Y"): her own left eye is then yellow and her right eye blue.
+EYES = ("K", "K")
 
 # Left half plus the middle column. The right half mirrors it.
 HALF = [

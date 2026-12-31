@@ -14,6 +14,8 @@ export default defineConfig(() => ({
   server: {
     port: 1420,
     strictPort: true,
+    // the shared cat behaviour lives in ../core
+    fs: { allow: [".."] },
     host: host || false,
     hmr: host
       ? {

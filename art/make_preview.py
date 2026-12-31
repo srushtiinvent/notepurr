@@ -9,7 +9,7 @@ from PIL import Image
 from make_cat import H, ROWS, W
 
 SIT = [0] * 16 + [1] * 4 + [0] * 4 + [2] * 4 + [0] * 18 + [3] * 2
-SLEEP = [0] * 8 + [1] * 4 + [2] * 8 + [1] * 4
+SLEEP = [0] * 8 + [1] * 4 + [2] * 8 + [3] * 4
 
 poses = {name: [frame.image() for frame in frames] for name, frames in ROWS.items()}
 out = []

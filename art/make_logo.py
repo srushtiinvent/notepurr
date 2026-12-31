@@ -21,7 +21,7 @@ def logo(cell, eyes="logo"):
 
 def icon():
     im = Image.new("RGBA", (1024, 1024))
-    art = logo(23, "open")  # transparent background, with her real eyes
+    art = logo(23)  # transparent background
     im.alpha_composite(art, ((1024 - art.width) // 2, (1024 - art.height) // 2))
     return im
 
