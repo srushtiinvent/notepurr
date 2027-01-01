@@ -22,6 +22,7 @@ fn time_away() -> f64 {
 
 pub fn run() {
     tauri::Builder::default()
+        .plugin(tauri_plugin_autostart::Builder::new().build())
         .invoke_handler(tauri::generate_handler![
             mouse_is_down,
             time_away,

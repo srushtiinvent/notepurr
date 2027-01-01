@@ -6,6 +6,8 @@ use tauri::{
     tray::TrayIconBuilder,
 };
 
+use tauri_plugin_autostart::ManagerExt;
+
 pub struct CatMenu(Menu<Wry>);
 
 /// Opens the same menu at the mouse when you right-click the cat.
@@ -17,9 +19,12 @@ pub fn show_menu(window: WebviewWindow, menu: State<CatMenu>) -> tauri::Result<(
 pub fn add(app: &AppHandle) -> tauri::Result<()> {
     let hide = MenuItem::with_id(app, "hide", "Hide cat", true, None::<&str>)?;
     let stay = CheckMenuItem::with_id(app, "stay", "Stay put", true, false, None::<&str>)?;
+    let at_login = app.autolaunch().is_enabled().unwrap_or(false);
+    let login =
+        CheckMenuItem::with_id(app, "login", "Start at login", true, at_login, None::<&str>)?;
     let line = PredefinedMenuItem::separator(app)?;
     let quit = MenuItem::with_id(app, "quit", "Quit Notepurr", true, None::<&str>)?;
-    let menu = Menu::with_items(app, &[&hide, &stay, &line, &quit])?;
+    let menu = Menu::with_items(app, &[&hide, &stay, &login, &line, &quit])?;
 
     let tray = TrayIconBuilder::new()
         .tooltip("Notepurr")
@@ -28,6 +33,7 @@ pub fn add(app: &AppHandle) -> tauri::Result<()> {
             let result = match event.id().as_ref() {
                 "hide" => toggle_cat(app, &hide),
                 "stay" => stay.is_checked().and_then(|on| app.emit("stay-put", on)),
+                "login" => start_at_login(app, &login),
                 "quit" => {
                     app.exit(0);
                     Ok(())
@@ -46,6 +52,21 @@ pub fn add(app: &AppHandle) -> tauri::Result<()> {
 
     tray.build(app)?;
     app.manage(CatMenu(menu));
+    Ok(())
+}
+
+/// Turns "Start at login" on or off. If that fails, the tick goes back to what is true.
+fn start_at_login(app: &AppHandle, item: &CheckMenuItem<Wry>) -> tauri::Result<()> {
+    let autostart = app.autolaunch();
+    let result = if item.is_checked()? {
+        autostart.enable()
+    } else {
+        autostart.disable()
+    };
+    if let Err(error) = result {
+        eprintln!("Start at login did not change: {error}");
+        item.set_checked(autostart.is_enabled().unwrap_or(false))?;
+    }
     Ok(())
 }
 
