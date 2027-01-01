@@ -4,18 +4,17 @@ use std::{sync::OnceLock, sync::mpsc, thread, time::Duration};
 
 use tauri::{Emitter, WebviewWindow};
 use windows::Win32::{
-    Foundation::{HWND, LPARAM, LRESULT, POINT, WPARAM},
+    Foundation::{HWND, LPARAM, LRESULT, POINT, RECT, WPARAM},
+    Graphics::Gdi::{GetMonitorInfoW, MONITOR_DEFAULTTONEAREST, MONITORINFO, MonitorFromWindow},
     System::SystemInformation::GetTickCount,
     UI::{
         Input::KeyboardAndMouse::{GetAsyncKeyState, GetLastInputInfo, LASTINPUTINFO, VK_LBUTTON},
-        Shell::{
-            QUNS_BUSY, QUNS_PRESENTATION_MODE, QUNS_RUNNING_D3D_FULL_SCREEN,
-            SHQueryUserNotificationState,
-        },
         WindowsAndMessaging::{
-            CallNextHookEx, GA_ROOT, GetAncestor, GetClassNameW, GetMessageW, HWND_BOTTOM,
-            HWND_TOPMOST, MSG, MSLLHOOKSTRUCT, SWP_NOACTIVATE, SWP_NOMOVE, SWP_NOSIZE,
-            SetWindowPos, SetWindowsHookExW, WH_MOUSE_LL, WM_LBUTTONDOWN, WindowFromPoint,
+            CallNextHookEx, GA_ROOT, GWL_EXSTYLE, GWL_STYLE, GetAncestor, GetClassNameW,
+            GetForegroundWindow, GetMessageW, GetWindowLongW, GetWindowRect, HWND_BOTTOM,
+            HWND_TOPMOST, IsZoomed, MSG, MSLLHOOKSTRUCT, SWP_NOACTIVATE, SWP_NOMOVE, SWP_NOSIZE,
+            SetWindowPos, SetWindowsHookExW, WH_MOUSE_LL, WM_LBUTTONDOWN, WS_CAPTION,
+            WS_EX_TOPMOST, WindowFromPoint,
         },
     },
 };
@@ -65,42 +64,71 @@ unsafe extern "system" fn on_mouse(code: i32, kind: WPARAM, details: LPARAM) -> 
 
 /// True when the wallpaper or a desktop icon is under the point.
 fn is_desktop(point: POINT) -> bool {
-    let mut name = [0u16; 32];
-    // SAFETY: these calls accept any point or window, and `name` is valid for writing.
-    let length = unsafe { GetClassNameW(GetAncestor(WindowFromPoint(point), GA_ROOT), &mut name) };
-    let name = String::from_utf16_lossy(&name[..length.max(0) as usize]);
+    // SAFETY: these calls accept any point or window.
+    let name = class_name(unsafe { GetAncestor(WindowFromPoint(point), GA_ROOT) });
     name == "Progman" || name == "WorkerW"
 }
 
-/// Keeps her behind full-screen videos, games and presentations.
+/// Keeps her behind full-screen videos, games and presentations, and brings her back after.
 pub fn stay_out_of_full_screen(window: WebviewWindow) {
     thread::spawn(move || {
-        let mut behind = false;
         loop {
             thread::sleep(Duration::from_secs(1));
-            if is_full_screen() != behind
-                && let Ok(handle) = window.hwnd()
-            {
-                behind = !behind;
-                let place = if behind { HWND_BOTTOM } else { HWND_TOPMOST };
-                if let Err(error) = put(handle, place) {
-                    eprintln!("She could not move behind or in front: {error}");
-                }
+            let Ok(cat) = window.hwnd() else { continue };
+            // Compares with where she really is, so that she tries again if a move did not work.
+            let place = match (is_full_screen(cat), is_on_top(cat)) {
+                (true, true) => HWND_BOTTOM,
+                (false, false) => HWND_TOPMOST,
+                _ => continue,
+            };
+            if let Err(error) = put(cat, place) {
+                eprintln!("She could not move behind or in front: {error}");
             }
         }
     });
 }
 
-fn is_full_screen() -> bool {
-    // SAFETY: this call has no requirements.
-    unsafe { SHQueryUserNotificationState() }.is_ok_and(|state| {
-        [
-            QUNS_BUSY,
-            QUNS_PRESENTATION_MODE,
-            QUNS_RUNNING_D3D_FULL_SCREEN,
-        ]
-        .contains(&state)
-    })
+fn is_on_top(window: HWND) -> bool {
+    // SAFETY: only reads the style of a window.
+    unsafe { GetWindowLongW(window, GWL_EXSTYLE) as u32 & WS_EX_TOPMOST.0 != 0 }
+}
+
+/// True when the window you are using fills the whole screen that the cat is on.
+fn is_full_screen(cat: HWND) -> bool {
+    // SAFETY: these calls accept any window, and `area` and `screen` are valid for writing.
+    unsafe {
+        let window = GetForegroundWindow();
+        let monitor = MonitorFromWindow(window, MONITOR_DEFAULTTONEAREST);
+        if window.is_invalid()
+            || monitor != MonitorFromWindow(cat, MONITOR_DEFAULTTONEAREST)
+            || ["Progman", "WorkerW"].contains(&class_name(window).as_str())
+        {
+            return false;
+        }
+        // With a taskbar that hides itself, a maximized window is as big as the screen too.
+        let has_title_bar = GetWindowLongW(window, GWL_STYLE) as u32 & WS_CAPTION.0 == WS_CAPTION.0;
+        if IsZoomed(window).as_bool() && has_title_bar {
+            return false;
+        }
+        let mut area = RECT::default();
+        let mut screen = MONITORINFO {
+            cbSize: size_of::<MONITORINFO>() as u32,
+            ..Default::default()
+        };
+        GetWindowRect(window, &mut area).is_ok()
+            && GetMonitorInfoW(monitor, &mut screen).as_bool()
+            && area.left <= screen.rcMonitor.left
+            && area.top <= screen.rcMonitor.top
+            && area.right >= screen.rcMonitor.right
+            && area.bottom >= screen.rcMonitor.bottom
+    }
+}
+
+fn class_name(window: HWND) -> String {
+    let mut name = [0u16; 32];
+    // SAFETY: accepts any window, and `name` is valid for writing.
+    let length = unsafe { GetClassNameW(window, &mut name) };
+    String::from_utf16_lossy(&name[..length.max(0) as usize])
 }
 
 fn put(window: HWND, place: HWND) -> windows::core::Result<()> {

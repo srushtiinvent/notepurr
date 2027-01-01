@@ -50,6 +50,13 @@ fn create(app: &AppHandle) -> tauri::Result<()> {
     let window = window
         .title_bar_style(tauri::TitleBarStyle::Overlay)
         .hidden_title(true);
+    // Windows needs the same browser settings in both windows. They keep the cat from
+    // going blank after something has covered her.
+    #[cfg(windows)]
+    let window = match &app.config().app.windows[0].additional_browser_args {
+        Some(args) => window.additional_browser_args(args),
+        None => window,
+    };
     let window = window.build()?;
     if zoom < 1.0 {
         window.set_zoom(zoom)?;
