@@ -1,0 +1,87 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Notepurr, a fluffy cat for your desktop</title>
+    <meta name="description" content="A fluffy white cat who walks around your desktop, naps when you leave, and keeps you company while you work. Free for Mac and Windows." />
+    <meta property="og:title" content="Notepurr, a fluffy cat for your desktop" />
+    <meta property="og:description" content="She walks around your screen and keeps you company while you work. Free for Mac and Windows." />
+    <meta property="og:image" content="https://srushtiinvent.github.io/notepurr/share.png" />
+    <meta name="twitter:card" content="summary_large_image" />
+    <meta name="theme-color" content="#fff6e6" />
+    <link rel="icon" href="icon.png" />
+    <link rel="stylesheet" href="style.css" />
+    <script type="module" src="page.js"></script>
+  </head>
+  <body>
+    <header class="room" id="room">
+      <div class="intro">
+        <h1>Notepurr</h1>
+        <p class="lead">A fluffy cat who lives on your desktop and keeps you company while you work.</p>
+        <div class="downloads" id="downloads">
+          <a class="button" id="get-mac" href="https://github.com/srushtiinvent/notepurr/releases/latest/download/Notepurr-mac.dmg">Download for Mac</a>
+          <a class="button" id="get-windows" href="https://github.com/srushtiinvent/notepurr/releases/latest/download/Notepurr-windows.exe">Download for Windows</a>
+        </div>
+        <p class="note" id="note">Free, with no account. She needs a laptop or desktop computer.</p>
+        <p class="call" id="call">Try calling her. Click anywhere up here.</p>
+      </div>
+      <canvas id="cat" width="88" height="72" aria-hidden="true"></canvas>
+    </header>
+
+    <main>
+      <section class="open" aria-labelledby="open-title">
+        <h2 id="open-title">Opening her the first time</h2>
+        <p>Your computer will warn you, because it doesn’t know Notepurr yet. You only need to do this once.</p>
+        <div class="systems">
+          <div id="steps-mac">
+            <h3>On a Mac</h3>
+            <ol>
+              <li>Open the download and drag Notepurr into <b>Applications</b>.</li>
+              <li>Open Notepurr from Applications. When the warning appears, click <b>Done</b>.</li>
+              <li>Open <b>System Settings</b>, then <b>Privacy &amp; Security</b>, and scroll down to Notepurr.</li>
+              <li>Click <b>Open Anyway</b> and enter your Mac password.</li>
+            </ol>
+          </div>
+          <div id="steps-windows">
+            <h3>On Windows</h3>
+            <ol>
+              <li>Open the download.</li>
+              <li>If you see “Windows protected your PC”, click <b>More info</b>.</li>
+              <li>Click <b>Run anyway</b> and follow the steps.</li>
+            </ol>
+            <p>If Windows has no <b>Run anyway</b> button, Smart App Control is blocking new apps on your computer, and she can’t be installed there yet.</p>
+          </div>
+        </div>
+      </section>
+
+      <section class="living" aria-labelledby="living-title">
+        <h2 id="living-title">Living with her</h2>
+        <dl>
+          <div>
+            <dt>Call her</dt>
+            <dd>Click an empty part of your desktop and she hurries over.</dd>
+          </div>
+          <div>
+            <dt>Pick her up</dt>
+            <dd>Drag her anywhere. She drops back down after a few seconds.</dd>
+          </div>
+          <div>
+            <dt>Let her sleep</dt>
+            <dd>Right-click her to put her to sleep. She also naps when you’ve been away for 5 minutes.</dd>
+          </div>
+          <div>
+            <dt>Ask for space</dt>
+            <dd>Right-click her to hide her, make her stay put, or quit.</dd>
+          </div>
+        </dl>
+        <p class="privacy">She needs no special permissions. Once a day she asks GitHub whether there is a new version, and that is the only time she uses the internet.</p>
+      </section>
+    </main>
+
+    <footer>
+      <p>Made by Srushti Nerkar, inspired by a real cat.</p>
+      <p><a href="https://srushtiinvent.github.io/Srushti-Nerkar/">Portfolio</a> <a href="https://www.linkedin.com/in/srushti-nerkar-58034827b/">LinkedIn</a></p>
+    </footer>
+  </body>
+</html>

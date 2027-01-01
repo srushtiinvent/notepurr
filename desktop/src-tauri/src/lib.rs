@@ -2,13 +2,19 @@
 mod macos;
 mod tray;
 mod updates;
+#[cfg(windows)]
+mod windows;
+
+use tauri::Manager;
 
 /// True while the left mouse button is held, so she never drops out of your hand.
 #[tauri::command]
 fn mouse_is_down() -> bool {
     #[cfg(target_os = "macos")]
     return macos::mouse_is_down();
-    #[cfg(not(target_os = "macos"))]
+    #[cfg(windows)]
+    return windows::mouse_is_down();
+    #[cfg(not(any(target_os = "macos", windows)))]
     false
 }
 
@@ -17,7 +23,9 @@ fn mouse_is_down() -> bool {
 fn time_away() -> f64 {
     #[cfg(target_os = "macos")]
     return macos::seconds_away() * 1000.0;
-    #[cfg(not(target_os = "macos"))]
+    #[cfg(windows)]
+    return windows::seconds_away() * 1000.0;
+    #[cfg(not(any(target_os = "macos", windows)))]
     0.0
 }
 
@@ -33,15 +41,19 @@ pub fn run() {
         ])
         .setup(|app| {
             tray::add(app.handle())?;
+            let window = app
+                .get_webview_window("main")
+                .expect("the cat window exists");
             #[cfg(target_os = "macos")]
             {
-                use tauri::Manager;
-                let window = app
-                    .get_webview_window("main")
-                    .expect("the cat window exists");
                 macos::show_plain_dock_icon();
                 macos::stay_on_desktop(&window)?;
                 macos::watch_desktop_clicks(window);
+            }
+            #[cfg(windows)]
+            {
+                windows::stay_out_of_full_screen(window.clone());
+                windows::watch_desktop_clicks(window);
             }
             Ok(())
         })

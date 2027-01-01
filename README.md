@@ -6,7 +6,7 @@ A fluffy white cat who lives on your desktop.
 
 She walks along the top of your Dock, sits down for a rest, and keeps you company while you work. You can click everything around her, so she never gets in the way.
 
-**Status:** early and in progress. She runs on macOS. There is no download yet, so for now you need to build her yourself.
+**[Download her for Mac or Windows](https://srushtiinvent.github.io/notepurr)**. She is free, early and in progress.
 
 ## What she does
 
@@ -45,16 +45,16 @@ cd src-tauri && cargo test     # which clicks count as the desktop
 | Folder | What is inside |
 | --- | --- |
 | [`core`](core) | How she behaves, in plain TypeScript with no desktop code |
-| [`desktop`](desktop) | The [Tauri](https://tauri.app) app: TypeScript for the cat, Rust for everything that talks to macOS |
+| [`desktop`](desktop) | The [Tauri](https://tauri.app) app: TypeScript for the cat, Rust for everything that talks to macOS and Windows |
+| [`site`](site) | The download page |
 | [`art`](art) | Python scripts that draw every frame, pixel by pixel |
 
 - **The window moves with her.** It is see-through and only slightly bigger than she is, so clicks around her reach the apps below.
-- **Calling her needs no permission.** macOS reports each click, and the app looks through the list of open windows to see whether the click landed on the desktop.
+- **Calling her needs no permission.** The system reports each click, and the app looks through the list of open windows to see whether the click landed on the desktop.
 - **She is drawn by code.** To change how she looks, edit `art/make_cat.py` and run it. It needs Python with Pillow.
 
 ## What comes next
 
-- [ ] Downloads for Mac and Windows
 - [ ] Visits: send your cat to a friend's screen with a little note. She will always ask before coming in
 - [ ] Hats and different fur
 
