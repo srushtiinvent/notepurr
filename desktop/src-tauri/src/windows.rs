@@ -5,19 +5,19 @@ use std::{sync::OnceLock, sync::mpsc, thread, time::Duration};
 use tauri::{Emitter, WebviewWindow};
 use windows::Win32::{
     Foundation::{HWND, LPARAM, LRESULT, POINT, RECT, WPARAM},
+    Graphics::Dwm::{DWMWA_CLOAK, DwmSetWindowAttribute},
     Graphics::Gdi::{GetMonitorInfoW, MONITOR_DEFAULTTONEAREST, MONITORINFO, MonitorFromWindow},
     System::SystemInformation::GetTickCount,
     UI::{
         Input::KeyboardAndMouse::{GetAsyncKeyState, GetLastInputInfo, LASTINPUTINFO, VK_LBUTTON},
         WindowsAndMessaging::{
-            CallNextHookEx, GA_ROOT, GWL_EXSTYLE, GWL_STYLE, GetAncestor, GetClassNameW,
-            GetForegroundWindow, GetMessageW, GetWindowLongW, GetWindowRect, HWND_BOTTOM,
-            HWND_TOPMOST, IsZoomed, MSG, MSLLHOOKSTRUCT, SWP_NOACTIVATE, SWP_NOMOVE, SWP_NOSIZE,
-            SetWindowPos, SetWindowsHookExW, WH_MOUSE_LL, WM_LBUTTONDOWN, WS_CAPTION,
-            WS_EX_TOPMOST, WindowFromPoint,
+            CallNextHookEx, GA_ROOT, GWL_STYLE, GetAncestor, GetClassNameW, GetForegroundWindow,
+            GetMessageW, GetWindowLongW, GetWindowRect, IsZoomed, MSG, MSLLHOOKSTRUCT,
+            SetWindowsHookExW, WH_MOUSE_LL, WM_LBUTTONDOWN, WS_CAPTION, WindowFromPoint,
         },
     },
 };
+use windows::core::BOOL;
 
 static CLICKS: OnceLock<mpsc::Sender<POINT>> = OnceLock::new();
 
@@ -69,28 +69,44 @@ fn is_desktop(point: POINT) -> bool {
     name == "Progman" || name == "WorkerW"
 }
 
-/// Keeps her behind full-screen videos, games and presentations, and brings her back after.
+/// Makes her invisible during full-screen videos, games and presentations.
+///
+/// She stays in front of other windows all the time. Moving her to the back is no good, because
+/// Windows can take many seconds to bring her to the front again while you use another app.
 pub fn stay_out_of_full_screen(window: WebviewWindow) {
     thread::spawn(move || {
+        let cat = match window.hwnd() {
+            Ok(cat) => cat,
+            Err(error) => {
+                eprintln!("She cannot stay out of full-screen apps: {error}");
+                return;
+            }
+        };
+        let mut invisible = false;
         loop {
-            thread::sleep(Duration::from_secs(1));
-            let Ok(cat) = window.hwnd() else { continue };
-            // Compares with where she really is, so that she tries again if a move did not work.
-            let place = match (is_full_screen(cat), is_on_top(cat)) {
-                (true, true) => HWND_BOTTOM,
-                (false, false) => HWND_TOPMOST,
-                _ => continue,
-            };
-            if let Err(error) = put(cat, place) {
-                eprintln!("She could not move behind or in front: {error}");
+            thread::sleep(Duration::from_millis(300));
+            if is_full_screen(cat) == invisible {
+                continue;
+            }
+            match set_invisible(cat, !invisible) {
+                Ok(()) => invisible = !invisible,
+                Err(error) => eprintln!("She could not hide or come back: {error}"),
             }
         }
     });
 }
 
-fn is_on_top(window: HWND) -> bool {
-    // SAFETY: only reads the style of a window.
-    unsafe { GetWindowLongW(window, GWL_EXSTYLE) as u32 & WS_EX_TOPMOST.0 != 0 }
+fn set_invisible(window: HWND, invisible: bool) -> windows::core::Result<()> {
+    let value = BOOL::from(invisible);
+    // SAFETY: `value` is a BOOL, as this setting needs, and outlives the call.
+    unsafe {
+        DwmSetWindowAttribute(
+            window,
+            DWMWA_CLOAK,
+            (&raw const value).cast(),
+            size_of::<BOOL>() as u32,
+        )
+    }
 }
 
 /// True when the window you are using fills the whole screen that the cat is on.
@@ -129,12 +145,6 @@ fn class_name(window: HWND) -> String {
     // SAFETY: accepts any window, and `name` is valid for writing.
     let length = unsafe { GetClassNameW(window, &mut name) };
     String::from_utf16_lossy(&name[..length.max(0) as usize])
-}
-
-fn put(window: HWND, place: HWND) -> windows::core::Result<()> {
-    let only_order = SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE;
-    // SAFETY: changes only which windows are in front of the cat.
-    unsafe { SetWindowPos(window, Some(place), 0, 0, 0, 0, only_order) }
 }
 
 /// Only asks how long ago the last input was, never what it was.
