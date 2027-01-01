@@ -1,0 +1,87 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <title>Notepurr</title>
+    <link rel="stylesheet" href="/src/home.css" />
+    <script type="module" src="/src/home.ts"></script>
+  </head>
+  <body>
+    <img id="room" src="/src/assets/room.png" alt="" />
+    <div id="bar" data-tauri-drag-region></div>
+    <h1>Notepurr</h1>
+    <button id="open-settings">Settings</button>
+
+    <button id="cork">
+      <span id="pinned"></span>
+      <span class="label">Notes</span>
+    </button>
+
+    <canvas id="cat" width="88" height="90" role="img" aria-label="Your cat"></canvas>
+    <button id="name">
+      <span></span>
+      <svg viewBox="0 0 9 9" shape-rendering="crispEdges" aria-hidden="true">
+        <path d="M6 0h2v1h1v2H8v1H7v1H6v1H5v1H4v1H0V5h1V4h1V3h1V2h1V1h2z" />
+        <path class="wood" d="M5 2h1v1h1v1H6v1H5v1H4v1H3V6H2V5h1V4h1V3h1z" />
+      </svg>
+    </button>
+    <input id="new-name" aria-label="Her name" spellcheck="false" autocomplete="off" hidden />
+    <button id="rug"><span class="label"></span></button>
+
+    <section id="wardrobe" aria-label="Wardrobe">
+      <div class="outfit">
+        <button class="turn" data-key="outfit" data-by="-1" aria-label="Previous outfit">
+          <svg viewBox="0 0 4 7" shape-rendering="crispEdges"><path d="M3 0h1v7H3V6H2V5H1V4H0V3h1V2h1V1h1z" /></svg>
+        </button>
+        <div>
+          <canvas id="preview" width="56" height="58" aria-hidden="true"></canvas>
+          <span id="outfit" aria-live="polite"></span>
+        </div>
+        <button class="turn" data-key="outfit" data-by="1" aria-label="Next outfit">
+          <svg viewBox="0 0 4 7" shape-rendering="crispEdges"><path d="M1 0H0v7h1V6h1V5h1V4h1V3H3V2H2V1H1z" /></svg>
+        </button>
+      </div>
+      <div class="colour">
+        Pattern
+        <div>
+          <button class="turn" data-key="pattern" data-by="-1" aria-label="Previous pattern">
+            <svg viewBox="0 0 4 7" shape-rendering="crispEdges"><path d="M3 0h1v7H3V6H2V5H1V4H0V3h1V2h1V1h1z" /></svg>
+          </button>
+          <span id="pattern" aria-live="polite"></span>
+          <button class="turn" data-key="pattern" data-by="1" aria-label="Next pattern">
+            <svg viewBox="0 0 4 7" shape-rendering="crispEdges"><path d="M1 0H0v7h1V6h1V5h1V4h1V3H3V2H2V1H1z" /></svg>
+          </button>
+        </div>
+      </div>
+      <div id="colours"></div>
+      <button id="surprise">Surprise me</button>
+    </section>
+
+    <section id="board" aria-label="My notes" hidden>
+      <header>
+        <h2>My notes</h2>
+        <button class="close">Close</button>
+      </header>
+      <div id="notes">
+        <button id="add"><b>+</b><span></span></button>
+      </div>
+    </section>
+
+    <section id="settings" aria-label="Settings" hidden>
+      <header>
+        <h2>Settings</h2>
+        <button class="close">Close</button>
+      </header>
+      <button class="switch" id="login" role="switch">
+        <span>Start at login<small>She is there when you turn on your computer</small></span><i></i>
+      </button>
+      <button class="switch" id="stay" role="switch">
+        <span>Stay put<small>She sits still and does not walk around</small></span><i></i>
+      </button>
+      <button id="update"></button>
+      <p id="version"></p>
+    </section>
+
+    <p id="problem" role="alert" hidden>Your changes could not be saved. Check that your disk is not full.</p>
+  </body>
+</html>

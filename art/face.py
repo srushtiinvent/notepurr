@@ -8,14 +8,11 @@ COLOURS = {
     "P": "#fba4af",  # inner ear, nose
     "D": "#f27b8f",  # inner ear shadow
     "B": "#ffdfe5",  # blush
-    "Y": "#b97f12",  # dark yellow eye
-    "U": "#2f86cc",  # blue eye
+    "L": "#0a0a0a",  # the coloured part of her left eye, as you see it on the screen
+    "R": "#0a0a0a",  # the same for her right eye
+    "H": "#ffffff",  # light in her eyes
     "Z": "#8ea2e0",  # sleepy letter
 }
-
-# Eye colours as you see them on screen: (left, right). "K" is black, like the logo.
-# For odd eyes use ("U", "Y"): her own left eye is then yellow and her right eye blue.
-EYES = ("K", "K")
 
 # Left half plus the middle column. The right half mirrors it.
 HALF = [
@@ -36,7 +33,7 @@ HALF = [
     "....KSSWWWWWWWWWWWWWW",
     ".....KWWWWWWWWWWWWWWW",
     "....KSWWWWWSKKKSWWWWW",
-    "....KWWWWWSKKWKKSWWWW",
+    "....KWWWWWSKKHKKSWWWW",
     "...KSWWWWWSKKKKKKWWWW",
     "...KWWWWWWWSKKKKKWWWW",
     "...KWWWWWWWWSKKSSWWWW",
@@ -61,13 +58,13 @@ WIDTH, HEIGHT = 41, len(HALF)
 
 
 def face(eyes="open"):
-    """eyes: "logo" (black), "open" (coloured) or "closed"."""
+    """eyes: "logo" (black), "open" (the app colours them) or "closed"."""
     rows = [list(half + half[-2::-1]) for half in HALF]
     if eyes != "closed":
-        rows[17][27], rows[17][26] = "K", "W"  # both eyes catch light on the same side
+        rows[17][27], rows[17][26] = "K", "H"  # both eyes catch light on the same side
     if eyes == "open":
         for x, y in ((12, 17), (12, 18), (15, 18), (13, 19), (14, 19), (15, 19)):
-            rows[y][x], rows[y][40 - x] = EYES
+            rows[y][x], rows[y][40 - x] = "L", "R"
     if eyes != "closed":
         return rows
     for side in (1, -1):

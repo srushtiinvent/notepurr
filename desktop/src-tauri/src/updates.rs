@@ -5,6 +5,8 @@ use std::{sync::Mutex, thread, time::Duration};
 use tauri::{AppHandle, Manager, Wry, async_runtime, menu::MenuItem};
 use tauri_plugin_updater::{Result, Update, UpdaterExt};
 
+use crate::tray;
+
 const DAY: Duration = Duration::from_secs(24 * 60 * 60);
 
 struct Updates {
@@ -32,16 +34,33 @@ pub fn watch(app: &AppHandle, item: MenuItem<Wry>) {
     });
 }
 
+/// The text of the menu item, and whether it can be clicked now.
+pub fn status(app: &AppHandle) -> tauri::Result<(String, bool)> {
+    let item = &app.state::<Updates>().item;
+    Ok((item.text()?, item.is_enabled()?))
+}
+
+/// Changes the menu item, and tells her window about it.
+fn say(app: &AppHandle, text: &str, ready: bool) {
+    let item = &app.state::<Updates>().item;
+    let result = item
+        .set_text(text)
+        .and_then(|()| item.set_enabled(ready))
+        .and_then(|()| tray::changed(app));
+    if let Err(error) = result {
+        eprintln!("The menu did not change: {error}");
+    }
+}
+
 /// Installs the update that was found, or looks for one.
-pub fn clicked(app: &AppHandle) {
-    let app = app.clone();
+#[tauri::command]
+pub fn update(app: AppHandle) {
     async_runtime::spawn(async move {
         let updates = app.state::<Updates>();
         let found = updates.found.lock().unwrap().take();
-        let _ = updates.item.set_enabled(false);
         let message = match found {
             Some(update) => {
-                let _ = updates.item.set_text("Updating...");
+                say(&app, "Updating...", false);
                 match update.download_and_install(|_, _| {}, || {}).await {
                     Ok(()) => app.restart(),
                     Err(error) => {
@@ -51,19 +70,21 @@ pub fn clicked(app: &AppHandle) {
                     }
                 }
             }
-            None => match look(&app).await {
-                Ok(true) => None,
-                Ok(false) => Some("Notepurr is up to date"),
-                Err(error) => {
-                    eprintln!("Could not check for updates: {error}");
-                    Some("Could not check, try again")
+            None => {
+                say(&app, "Checking...", false);
+                match look(&app).await {
+                    Ok(true) => None,
+                    Ok(false) => Some("Notepurr is up to date"),
+                    Err(error) => {
+                        eprintln!("Could not check for updates: {error}");
+                        Some("Could not check, try again")
+                    }
                 }
-            },
+            }
         };
         if let Some(message) = message {
-            let _ = updates.item.set_text(message);
+            say(&app, message, true);
         }
-        let _ = updates.item.set_enabled(true);
     });
 }
 
@@ -73,9 +94,8 @@ async fn look(app: &AppHandle) -> Result<bool> {
         return Ok(false);
     };
     let updates = app.state::<Updates>();
-    let _ = updates
-        .item
-        .set_text(format!("Update to {}", update.version));
+    let text = format!("Update to {}", update.version);
     *updates.found.lock().unwrap() = Some(update);
+    say(app, &text, true);
     Ok(true)
 }

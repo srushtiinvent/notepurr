@@ -3,7 +3,8 @@ import { LogicalPosition } from "@tauri-apps/api/dpi";
 import { listen } from "@tauri-apps/api/event";
 import { currentMonitor, getCurrentWindow, primaryMonitor } from "@tauri-apps/api/window";
 import { type Action, fall, HURRY, nextAction, SLEEP_AFTER, stepTowards, walkStep } from "../../core/cat.ts";
-import { play } from "./sprite";
+import { readSaved } from "../../core/saved.ts";
+import { dress, play } from "./sprite";
 
 const MOVE_EVERY = 33; // milliseconds between steps while she is moving
 const FALL_TIME = 450;
@@ -262,5 +263,10 @@ void listen<boolean>("stay-put", ({ payload }) => {
   called = null;
   wake();
 });
+
+// She wears what you chose in the Notepurr window, as soon as you choose it.
+const wear = (saved: unknown) => dress(readSaved(saved).look);
+void listen("saved", ({ payload }) => wear(payload));
+void invoke("load").catch(() => null).then(wear);
 
 void live();
