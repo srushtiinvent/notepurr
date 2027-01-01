@@ -1,0 +1,65 @@
+//! The cat's menu: in the menu bar (Mac) or system tray (Windows), and on a right click.
+
+use tauri::{
+    AppHandle, Emitter, Manager, State, WebviewWindow, Wry,
+    menu::{CheckMenuItem, Menu, MenuItem, PredefinedMenuItem},
+    tray::TrayIconBuilder,
+};
+
+pub struct CatMenu(Menu<Wry>);
+
+/// Opens the same menu at the mouse when you right-click the cat.
+#[tauri::command]
+pub fn show_menu(window: WebviewWindow, menu: State<CatMenu>) -> tauri::Result<()> {
+    window.popup_menu(&menu.0)
+}
+
+pub fn add(app: &AppHandle) -> tauri::Result<()> {
+    let hide = MenuItem::with_id(app, "hide", "Hide cat", true, None::<&str>)?;
+    let stay = CheckMenuItem::with_id(app, "stay", "Stay put", true, false, None::<&str>)?;
+    let line = PredefinedMenuItem::separator(app)?;
+    let quit = MenuItem::with_id(app, "quit", "Quit Notepurr", true, None::<&str>)?;
+    let menu = Menu::with_items(app, &[&hide, &stay, &line, &quit])?;
+
+    let tray = TrayIconBuilder::new()
+        .tooltip("Notepurr")
+        .menu(&menu)
+        .on_menu_event(move |app, event| {
+            let result = match event.id().as_ref() {
+                "hide" => toggle_cat(app, &hide),
+                "stay" => stay.is_checked().and_then(|on| app.emit("stay-put", on)),
+                "quit" => {
+                    app.exit(0);
+                    Ok(())
+                }
+                _ => Ok(()),
+            };
+            if let Err(error) = result {
+                eprintln!("The menu did not work: {error}");
+            }
+        });
+
+    #[cfg(target_os = "macos")]
+    let tray = tray.icon_templated(tauri::include_image!("icons/tray.png"));
+    #[cfg(not(target_os = "macos"))]
+    let tray = tray.icon(tauri::include_image!("icons/32x32.png"));
+
+    tray.build(app)?;
+    app.manage(CatMenu(menu));
+    Ok(())
+}
+
+/// Hides the cat, or brings her back, and renames the menu item to match.
+fn toggle_cat(app: &AppHandle, item: &MenuItem<Wry>) -> tauri::Result<()> {
+    let Some(window) = app.get_webview_window("main") else {
+        return Ok(());
+    };
+    let hiding = window.is_visible()?;
+    if hiding {
+        window.hide()?;
+    } else {
+        window.show()?;
+    }
+    item.set_text(if hiding { "Show cat" } else { "Hide cat" })?;
+    app.emit("cat-hidden", hiding)
+}

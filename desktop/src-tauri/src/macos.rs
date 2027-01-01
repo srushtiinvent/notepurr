@@ -3,14 +3,19 @@
 use std::ptr::NonNull;
 
 use block2::RcBlock;
-use objc2::MainThreadMarker;
-use objc2_app_kit::{NSEvent, NSEventMask, NSScreen, NSWindow, NSWindowCollectionBehavior};
-use objc2_core_foundation::{CFDictionary, CFNumber, CFRetained, CFString, CGPoint, CGRect};
+use objc2::{AnyThread, MainThreadMarker};
+use objc2_app_kit::{
+    NSApplication, NSEvent, NSEventMask, NSImage, NSScreen, NSWindow, NSWindowCollectionBehavior,
+};
+use objc2_core_foundation::{
+    CFDictionary, CFNumber, CFRetained, CFString, CGPoint, CGRect, CGSize,
+};
 use objc2_core_graphics::{
     CGEventSource, CGEventSourceStateID, CGEventType, CGRectContainsPoint,
     CGRectMakeWithDictionaryRepresentation, CGWindowListCopyWindowInfo, CGWindowListOption,
     kCGNullWindowID, kCGWindowAlpha, kCGWindowBounds, kCGWindowLayer, kCGWindowOwnerName,
 };
+use objc2_foundation::NSData;
 use tauri::{Emitter, WebviewWindow};
 
 /// Clicking the wallpaper slides every window off the screen. This keeps the cat where she is.
@@ -26,13 +31,28 @@ pub fn stay_on_desktop(window: &WebviewWindow) -> tauri::Result<()> {
     Ok(())
 }
 
+/// macOS puts a grey box behind icons with a see-through background. An icon that the app
+/// sets itself while running is shown as it is.
+pub fn show_plain_dock_icon() {
+    let Some(main_thread) = MainThreadMarker::new() else {
+        return;
+    };
+    let data = NSData::with_bytes(include_bytes!("../icons/128x128@2x.png"));
+    if let Some(icon) = NSImage::initWithData(NSImage::alloc(), &data) {
+        // SAFETY: we are on the main thread and the image is valid.
+        unsafe {
+            NSApplication::sharedApplication(main_thread).setApplicationIconImage(Some(&icon))
+        };
+    }
+}
+
 /// Tells the cat when you click the empty desktop. Clicks in other apps are ignored.
 pub fn watch_desktop_clicks(window: WebviewWindow) {
     let handler = RcBlock::new(move |_event: NonNull<NSEvent>| {
-        if let Some(point) = mouse_position() {
-            if is_desktop(point) {
-                let _ = window.emit("desktop-click", (point.x, point.y));
-            }
+        if let Some(point) = mouse_position()
+            && is_desktop(point, &screen_sizes())
+        {
+            let _ = window.emit("desktop-click", (point.x, point.y));
         }
     });
     let monitor = NSEvent::addGlobalMonitorForEventsMatchingMask_handler(
@@ -65,8 +85,18 @@ fn mouse_position() -> Option<CGPoint> {
         .then(|| CGPoint::new(mouse.x, height - mouse.y))
 }
 
+fn screen_sizes() -> Vec<CGSize> {
+    let Some(main_thread) = MainThreadMarker::new() else {
+        return Vec::new();
+    };
+    NSScreen::screens(main_thread)
+        .iter()
+        .map(|screen| screen.frame().size)
+        .collect()
+}
+
 /// True when no app window is under the point.
-fn is_desktop(point: CGPoint) -> bool {
+fn is_desktop(point: CGPoint, screens: &[CGSize]) -> bool {
     let Some(windows) =
         CGWindowListCopyWindowInfo(CGWindowListOption::OptionOnScreenOnly, kCGNullWindowID)
     else {
@@ -76,12 +106,13 @@ fn is_desktop(point: CGPoint) -> bool {
     let windows = unsafe {
         windows.cast_unchecked::<CFDictionary<CFString, objc2_core_foundation::CFType>>()
     };
-    !windows.iter().any(|window| covers(&window, point))
+    !windows.iter().any(|window| covers(&window, point, screens))
 }
 
 fn covers(
     window: &CFRetained<CFDictionary<CFString, objc2_core_foundation::CFType>>,
     point: CGPoint,
+    screens: &[CGSize],
 ) -> bool {
     let number = |key: &CFString| {
         window
@@ -98,11 +129,7 @@ fn covers(
         )
     };
 
-    // The wallpaper and the desktop icons sit on layers below zero.
-    if layer.unwrap_or(0.0) < 0.0 || alpha.unwrap_or(1.0) == 0.0 {
-        return false;
-    }
-    // The Dock keeps an invisible window over the whole screen.
+    // The Dock bar itself is already left out by `mouse_position`.
     // SAFETY: a constant string provided by macOS.
     let owner =
         unsafe { window.get(kCGWindowOwnerName) }.and_then(|v| v.downcast::<CFString>().ok());
@@ -115,5 +142,54 @@ fn covers(
     let mut rect = CGRect::default();
     // SAFETY: `rect` is valid for writing.
     let readable = unsafe { CGRectMakeWithDictionaryRepresentation(Some(&bounds), &mut rect) };
-    readable && CGRectContainsPoint(rect, point)
+    readable
+        && CGRectContainsPoint(rect, point)
+        && is_app_window(
+            layer.unwrap_or(0.0),
+            alpha.unwrap_or(1.0),
+            rect.size,
+            screens,
+        )
+}
+
+/// Tells real windows apart from the invisible ones macOS keeps on the screen.
+fn is_app_window(layer: f64, alpha: f64, size: CGSize, screens: &[CGSize]) -> bool {
+    // The wallpaper and the desktop icons sit on layers below zero.
+    if layer < 0.0 || alpha == 0.0 {
+        return false;
+    }
+    // Apps use layer zero. A higher window over a whole screen is a see-through cover, like
+    // the one the Screenshot tool leaves behind for a while. Menus are higher but small.
+    let whole_screen = screens
+        .iter()
+        .any(|screen| size.width >= screen.width && size.height >= screen.height);
+    !(layer > 0.0 && whole_screen)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    const SCREEN: CGSize = CGSize {
+        width: 1470.0,
+        height: 956.0,
+    };
+
+    fn counts(layer: f64, alpha: f64, width: f64, height: f64) -> bool {
+        is_app_window(layer, alpha, CGSize { width, height }, &[SCREEN])
+    }
+
+    #[test]
+    fn invisible_covers_do_not_block_desktop_clicks() {
+        assert!(!counts(24.0, 1.0, 1470.0, 956.0)); // the Screenshot tool
+        assert!(!counts(-2147483626.0, 1.0, 1470.0, 956.0)); // the wallpaper
+        assert!(!counts(0.0, 0.0, 800.0, 600.0)); // fully transparent
+    }
+
+    #[test]
+    fn real_windows_do_block_desktop_clicks() {
+        assert!(counts(0.0, 1.0, 800.0, 600.0)); // a normal window
+        assert!(counts(0.0, 1.0, 1470.0, 956.0)); // a full-screen app
+        assert!(counts(101.0, 1.0, 200.0, 300.0)); // an open menu
+    }
 }

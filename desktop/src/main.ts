@@ -16,11 +16,13 @@ const canvas = document.querySelector<HTMLCanvasElement>("#cat")!;
 let position = { x: 0, y: 0 };
 let heldUntil = 0; // she stays where you put her until this time
 let called: { x: number; y: number } | null = null; // where you clicked on the desktop
+let hidden = false; // hidden from the menu, so she does nothing at all
+let staying = false; // "Stay put" is on, so she never walks or drops
 let wake = () => {}; // ends the current rest early
 
 const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 const held = () => performance.now() < heldUntil;
-const interrupted = () => held() || called !== null;
+const interrupted = () => held() || called !== null || hidden;
 
 /** Waits without checking the clock, so a resting cat costs almost nothing. */
 const pause = (ms: number) =>
@@ -59,6 +61,7 @@ async function readPosition() {
 
 /** Drops her to the floor if you left her higher up. */
 async function land() {
+  if (staying) return;
   const floor = await findFloor();
   if (!floor) return;
   const from = position.y;
@@ -81,9 +84,9 @@ async function walk(action: Action) {
   const end = last + action.duration;
   play(direction === 1 ? "walk" : "walkLeft");
 
-  while (performance.now() < end && !interrupted()) {
+  while (performance.now() < end && !interrupted() && !staying) {
     await sleep(MOVE_EVERY);
-    if (interrupted()) break;
+    if (interrupted() || staying) break;
     const now = performance.now();
     const next = walkStep(position.x, direction, now - last, floor.left, floor.right);
     last = now;
@@ -134,10 +137,16 @@ async function comeTo(point: { x: number; y: number }) {
   await pause(STAY);
 }
 
+/** Waits, without using the processor, until you bring her back from the menu. */
+async function stayHidden() {
+  play("sit");
+  while (hidden) await pause(60_000);
+}
+
 /** Waits until you have let go of her and she has stayed a little while. */
 async function stayPut() {
   play("sit");
-  while (held() && !called) {
+  while (held() && !called && !hidden) {
     await pause(heldUntil - performance.now());
     if (await invoke<boolean>("mouse_is_down")) heldUntil = performance.now() + 1_000;
   }
@@ -154,12 +163,14 @@ async function live() {
 
   for (;;) {
     try {
+      if (action.mood === "walk" && staying) action.mood = "sit";
       if (action.mood === "walk") await walk(action);
       else if (action.mood === "sleep") await nap();
       else await sit(action);
       action = nextAction(action.mood, await timeAway());
 
       while (interrupted()) {
+        if (hidden) await stayHidden();
         if (held()) await stayPut();
         if (called) {
           const point = called;
@@ -198,9 +209,31 @@ canvas.addEventListener("mousedown", (event) => {
   void cat.startDragging();
 });
 
+// Right-click her for the same menu as the menu bar icon. She waits while you choose.
+canvas.addEventListener("contextmenu", (event) => {
+  event.preventDefault();
+  heldUntil = performance.now() + STAY;
+  called = null;
+  wake();
+  void invoke("show_menu");
+});
+
 // Click the empty desktop and she comes to you.
 void listen<[number, number]>("desktop-click", ({ payload: [x, y] }) => {
+  if (hidden || staying) return;
   called = { x, y };
+  wake();
+});
+
+// The menu bar icon.
+void listen<boolean>("cat-hidden", ({ payload }) => {
+  hidden = payload;
+  called = null;
+  wake();
+});
+void listen<boolean>("stay-put", ({ payload }) => {
+  staying = payload;
+  called = null;
   wake();
 });
 

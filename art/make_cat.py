@@ -168,10 +168,13 @@ class Frame:
             for x, c in enumerate(row):
                 if c != ".":
                     self.put(ox + 4 + x, oy - 4 + y, eye if c == "E" else c)
-        for y, row in enumerate(("PPP", "PPD", ".D.")):                      # nose
-            for x, c in enumerate(row):
-                if c != ".":
-                    self.put(ox + 13 + x, oy + 2 + y, c)
+        nose = {(ox + 13 + x, oy + 2 + y): c for y, row in enumerate(("PPP", "PPD", ".D."))
+                for x, c in enumerate(row) if c != "."}
+        for x, y in nose:                                                    # outlined, like the logo
+            for dx, dy in NEAR:
+                self.put(x + dx, y + dy, "K")
+        for (x, y), c in nose.items():
+            self.put(x, y, c)
         for x, y in ((13, 5), (13, 6), (12, 7), (11, 7), (10, 7), (9, 6)):   # smile
             self.put(ox + x, oy + y, "K")
         for x, y in ((2, 4), (3, 4), (4, 4), (1, 5), (2, 5), (3, 5), (4, 5)):
@@ -246,22 +249,22 @@ def walk(step):
     leg(53, 0.75, True, False)
     tail = curve((20, 38 + bob), (9, 42 + bob), (4, 34), (9, 26), 14)          # out and up,
     tail += curve((9, 26), (13, 19), (14 + wave, 11), (8 + wave, 11), 14)[1:]  # then the tip curls back
-    f.part(fluffy_tail(tail, 4, 5))
+    f.part(fluffy_tail(tail, 4.6, 5.4))
     near = leg(21, 0.0, False, True) | leg(49, 0.25, False, False)
-    body = disc(25, 44 + bob, 12.5, 12.5) | disc(37, 42.5 + bob, 15, 10.8) | disc(50, 43 + bob, 12.5, 13)
-    body |= tube([(55, 33 + bob), (45, 41 + bob)], 8, 9)                     # neck
-    for x, y, dx, dy in ((47, 30, -5, -1), (42, 34, -6, -1)):  # mane
+    body = disc(26, 44 + bob, 15, 15) | disc(39, 44.5 + bob, 16, 14.5) | disc(50, 45 + bob, 14, 14)
+    body |= tube([(55, 33 + bob), (45, 41 + bob)], 9.5, 11)                     # neck
+    for x, y, dx, dy in ((42, 32, -6, 0),):  # mane
         body |= tuft(x, y + bob, dx, dy, 3.2)
-    for x, y, dx, dy in ((60, 43, 4.5, 3), (59, 47, 4, 4), (56, 51, 3.5, 4.5)):  # fluffy chest
+    for x, y, dx, dy in ((61, 44, 5, 3), (60, 49, 4.5, 4), (57, 53, 3.5, 4.5)):  # fluffy chest
         body |= tuft(x, y + bob, dx, dy, 3.6)
-    for x, y in ((34, 49), (39, 50), (44, 52)):                               # belly fur
+    for x, y in ((31, 55), (37, 56), (43, 56)):                               # belly fur
         body |= tuft(x, y + bob, -3, 4, 2.8)
     f.part(body)
     for x, y in near:                                                         # blend the near legs in
-        low = 57 + bob if f.px[(x, y)] != "K" else 60 + bob
+        low = 60 + bob if f.px[(x, y)] != "K" else 63 + bob
         if 46 <= y <= low and all((x + dx, y + dy) in near for dx, dy in NEAR):
             f.put(x, y, "W")
-    f.hem(*((x, y + bob) for x, y in ((31, 55), (32, 51), (31, 47))))         # thigh
+    f.hem(*((x, y + bob) for x, y in ((33, 57), (35, 52), (33, 47), (29, 45))))         # thigh
     f.hem(*((x, y + bob) for x, y in ((51, 46), (53, 50), (55, 46), (57, 51), (59, 47))))
     f.fur((26, 37 + bob), (35, 39 + bob), (20, 45 + bob), (39, 47 + bob), (44, 37 + bob))
     f.side_head(61, 29 + bob)
@@ -280,28 +283,31 @@ LETTER_Z = ("ZZZZZ", "...ZZ", "..ZZ.", ".ZZ..", "ZZZZZ")
 
 
 def sleep(breath, z):
-    """Curled up with her chin on her paws. z moves the little sleepy letter."""
+    """Curled into a ball with her tail under her chin. z moves the little sleepy letter."""
     f = Frame()
     top = breath / 2
-    body = disc(52, 55 - top, 24, 13.5 + top) | disc(50, 63, 27, 6)
-    for x, y, dx, dy in ((58, 43, 5, -2), (65, 46, 5, -1), (71, 51, 5, 1), (74, 57, 4, 2)):
+    t = int(top)
+    body = disc(47, 51 - top, 25.5, 18 + top) | disc(47, 60, 27, 9)
+    for x, y, dx, dy in ((50, 34, 5, -1.5), (58, 37, 5, -0.5), (65, 42, 4.5, 1), (70, 49, 4, 2.5)):
         body |= tuft(x, y - top, dx, dy, 3.4)
-    f.part({p for p in body if p[1] <= 68}, sx=2, sy=3)
-    f.fur((52, 48 - int(top)), (61, 50 - int(top)), (56, 54), (67, 55))
-    tail = tube(curve((73, 60), (74, 65), (58, 64.5), (42, 64.5)), 4.2, 3.6)
-    for x in (66, 58, 50):                    # fur along the top of the tail
-        tail |= tuft(x, 63, -4.5, -4, 2.6)
-    f.part({p for p in tail if p[1] <= 68}, sx=1, sy=2)
-    f.face(2, 30, "closed", chin=False)
-    for x in (15, 30):                        # paws under her chin
-        f.part({p for p in disc(x, 66.5, 5.8, 3) if p[1] <= 68}, sx=1, sy=1)
-        f.put(x - 2, 68, "K")
-        f.put(x + 2, 68, "K")
+    body = {p for p in body if p[1] <= 68}
+    f.part(body, sx=2, sy=2)
+    f.fur((50, 40 - t), (59, 43 - t), (66, 49 - t), (60, 56))
+    f.hem((52, 55), (53, 52), (56, 50), (60, 50))  # curled back leg
+    tail = tube(curve((70, 57), (72, 67), (56, 64), (22, 64.5)), 5, 4.2) | tuft(22, 64.5, -7, 0.5, 3.6)
+    for x in (62, 54):                             # fur along the top of the tail
+        tail |= tuft(x, 62, -4.5, -3.5, 2.8)
+    tail = {p for p in tail if p[1] <= 68}
+    f.part(tail, sx=1, sy=2)
+    for x, y in body - tail:                       # a soft edge between her tail and body
+        if f.px[(x, y)] == "K" and all((x + dx, y + dy) in body | tail for dx, dy in NEAR):
+            f.put(x, y, "T")
+    f.face(5, 29, "closed", chin=False)
     if z is not None:
         for y, row in enumerate(LETTER_Z):
             for x, c in enumerate(row):
                 if c == "Z":
-                    f.put(48 + z * 5 + x, 31 - z * 7 + y, c)
+                    f.put(54 + z * 5 + x, 22 - z * 7 + y, c)
     return f
 
 
