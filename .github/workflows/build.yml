@@ -2,6 +2,7 @@
 #
 # Run it by hand from the Actions tab to get test copies, or push a tag such as v0.1.0
 # to also get a draft release. Nobody can see the draft until you press Publish.
+# Installed cats then offer the new version. Change "version" in tauri.conf.json first.
 name: Build
 
 on:
@@ -19,7 +20,7 @@ jobs:
       matrix:
         include:
           - os: macos-latest
-            args: --target universal-apple-darwin --bundles dmg
+            args: --target universal-apple-darwin --bundles app,dmg
             made: target/universal-apple-darwin/release/bundle/dmg/*.dmg
             file: Notepurr-mac.dmg
           - os: windows-latest
@@ -33,6 +34,14 @@ jobs:
         working-directory: desktop
     steps:
       - uses: actions/checkout@v7
+      - name: Check that the version matches the tag
+        if: github.ref_type == 'tag'
+        run: |
+          version=$(node -p "require('./src-tauri/tauri.conf.json').version")
+          if [ "v$version" != "$GITHUB_REF_NAME" ]; then
+            echo "::error::tauri.conf.json says $version but the tag is $GITHUB_REF_NAME"
+            exit 1
+          fi
       - uses: pnpm/action-setup@v6
         with:
           version: 10.15.0
@@ -49,13 +58,31 @@ jobs:
         if: runner.os == 'macOS'
         run: cargo test --lib
         working-directory: desktop/src-tauri
-      - run: pnpm tauri build ${{ matrix.args }}
+      - name: Build a test copy
+        if: github.ref_type != 'tag'
+        run: pnpm tauri build ${{ matrix.args }}
+      - name: Build a release that installed cats can update to
+        if: github.ref_type == 'tag'
+        run: pnpm tauri build ${{ matrix.args }} --config src-tauri/tauri.release.conf.json
+        env:
+          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+          TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
       # The same file name every time, so links to the latest version never change.
       - run: mv src-tauri/${{ matrix.made }} ../${{ matrix.file }}
+      - name: Collect the update files
+        if: github.ref_type == 'tag'
+        run: |
+          if [ "$RUNNER_OS" = macOS ]; then
+            made=src-tauri/target/universal-apple-darwin/release/bundle/macos/Notepurr.app.tar.gz
+            mv $made ../Notepurr-mac.app.tar.gz
+            mv $made.sig ../Notepurr-mac.app.tar.gz.sig
+          else
+            mv src-tauri/target/release/bundle/nsis/*-setup.exe.sig ../Notepurr-windows.exe.sig
+          fi
       - uses: actions/upload-artifact@v7
         with:
           name: ${{ matrix.file }}
-          path: ${{ matrix.file }}
+          path: Notepurr-*
           if-no-files-found: error
 
   release:
@@ -65,11 +92,15 @@ jobs:
     permissions:
       contents: write
     steps:
+      - uses: actions/checkout@v7
       - uses: actions/download-artifact@v8
         with:
           merge-multiple: true
       - name: Make a draft release
-        run: gh release create "$TAG" Notepurr-mac.dmg Notepurr-windows.exe --draft --title "Notepurr $TAG" --generate-notes
+        run: |
+          python3 .github/make_latest.py "$TAG" "$GH_REPO"
+          gh release create "$TAG" Notepurr-mac.dmg Notepurr-windows.exe Notepurr-mac.app.tar.gz latest.json \
+            --draft --title "Notepurr $TAG" --generate-notes
         env:
           TAG: ${{ github.ref_name }}
           GH_TOKEN: ${{ github.token }}

@@ -20,7 +20,7 @@ Right-click her, or use the cat in the menu bar, to hide her, put her to sleep, 
 
 ## Privacy
 
-Notepurr needs no account and no special permissions, and sends nothing over the internet. To know when to nap, she checks how long ago you last used the keyboard or mouse, never what you typed. To know when you call her, she checks where you clicked and whether a window is there.
+Notepurr needs no account and no special permissions. Once a day she asks GitHub whether there is a new version, and that is the only time she uses the internet. To know when to nap, she checks how long ago you last used the keyboard or mouse, never what you typed. To know when you call her, she checks where you clicked and whether a window is there.
 
 ## Run it yourself
 

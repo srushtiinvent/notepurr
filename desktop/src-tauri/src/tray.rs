@@ -8,6 +8,8 @@ use tauri::{
 
 use tauri_plugin_autostart::ManagerExt;
 
+use crate::updates;
+
 pub struct CatMenu {
     menu: Menu<Wry>,
     sleep: MenuItem<Wry>,
@@ -36,9 +38,10 @@ pub fn add(app: &AppHandle) -> tauri::Result<()> {
     let at_login = app.autolaunch().is_enabled().unwrap_or(false);
     let login =
         CheckMenuItem::with_id(app, "login", "Start at login", true, at_login, None::<&str>)?;
+    let update = MenuItem::with_id(app, "update", "Check for updates", true, None::<&str>)?;
     let line = PredefinedMenuItem::separator(app)?;
     let quit = MenuItem::with_id(app, "quit", "Quit Notepurr", true, None::<&str>)?;
-    let menu = Menu::with_items(app, &[&hide, &sleep, &stay, &login, &line, &quit])?;
+    let menu = Menu::with_items(app, &[&hide, &sleep, &stay, &login, &line, &update, &quit])?;
 
     let tray = TrayIconBuilder::new()
         .tooltip("Notepurr")
@@ -49,6 +52,10 @@ pub fn add(app: &AppHandle) -> tauri::Result<()> {
                 "sleep" => app.emit("toggle-sleep", ()),
                 "stay" => stay.is_checked().and_then(|on| app.emit("stay-put", on)),
                 "login" => start_at_login(app, &login),
+                "update" => {
+                    updates::clicked(app);
+                    Ok(())
+                }
                 "quit" => {
                     app.exit(0);
                     Ok(())
@@ -67,6 +74,7 @@ pub fn add(app: &AppHandle) -> tauri::Result<()> {
 
     tray.build(app)?;
     app.manage(CatMenu { menu, sleep });
+    updates::watch(app, update);
     Ok(())
 }
 
