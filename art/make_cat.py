@@ -183,7 +183,7 @@ class Frame:
                      (-4, 9), (-3, 8), (-2, 8), (-1, 7)):                    # whiskers on her cheek
             self.put(ox + x, oy + y, "K")
         for x, y in ((18, 2), (19, 2), (20, 1), (18, 5), (19, 5), (20, 6)):  # and past her nose
-            self.put(ox + x, oy + y, "T")
+            self.put(ox + x, oy + y, "K")
 
     def image(self):
         im = Image.new("RGBA", (W, H))
