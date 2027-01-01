@@ -30,18 +30,20 @@ pub struct Settings {
     stay: bool,
     update: String,
     updating: bool,
+    problem: Option<String>,
     version: String,
 }
 
 #[tauri::command]
 pub fn settings(app: AppHandle, menu: State<CatMenu>) -> tauri::Result<Settings> {
-    let (update, ready) = updates::status(&app)?;
+    let (update, ready, problem) = updates::status(&app)?;
     Ok(Settings {
         out: is_out(&app)?,
         login: menu.login.is_checked()?,
         stay: menu.stay.is_checked()?,
         update,
         updating: !ready,
+        problem,
         version: app.package_info().version.to_string(),
     })
 }

@@ -236,6 +236,7 @@ interface Settings {
   stay: boolean;
   update: string;
   updating: boolean;
+  problem: string | null;
   version: string;
 }
 
@@ -247,6 +248,7 @@ async function showSettings() {
   const update = find<HTMLButtonElement>("#update");
   update.textContent = now.update;
   update.disabled = now.updating;
+  find("#update-problem").textContent = now.problem ?? "";
   find("#version").textContent = `Notepurr ${now.version}`;
 }
 

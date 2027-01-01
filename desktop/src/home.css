@@ -490,6 +490,15 @@ h2 {
   cursor: default;
 }
 
+#update-problem {
+  margin: 0 24px;
+  color: #6b5a48;
+  font-size: 13px;
+  overflow-wrap: anywhere;
+  user-select: text;
+  -webkit-user-select: text;
+}
+
 #version {
   position: absolute;
   left: 24px;
