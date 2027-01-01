@@ -1,0 +1,76 @@
+# Builds the Mac and Windows apps.
+#
+# Run it by hand from the Actions tab to get test copies, or push a tag such as v0.1.0
+# to also get a draft release. Nobody can see the draft until you press Publish.
+name: Build
+
+on:
+  workflow_dispatch:
+  push:
+    tags: ["v*"]
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: macos-latest
+            args: --target universal-apple-darwin --bundles dmg
+            made: target/universal-apple-darwin/release/bundle/dmg/*.dmg
+            file: Notepurr-mac.dmg
+          - os: windows-latest
+            args: --bundles nsis
+            made: target/release/bundle/nsis/*-setup.exe
+            file: Notepurr-windows.exe
+    runs-on: ${{ matrix.os }}
+    defaults:
+      run:
+        shell: bash
+        working-directory: desktop
+    steps:
+      - uses: actions/checkout@v7
+      - uses: pnpm/action-setup@v6
+        with:
+          version: 10.15.0
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+      - name: Add Intel Mac support
+        if: runner.os == 'macOS'
+        run: rustup target add x86_64-apple-darwin aarch64-apple-darwin
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm build
+      - run: pnpm test
+      - name: Test the Mac-only code
+        if: runner.os == 'macOS'
+        run: cargo test --lib
+        working-directory: desktop/src-tauri
+      - run: pnpm tauri build ${{ matrix.args }}
+      # The same file name every time, so links to the latest version never change.
+      - run: mv src-tauri/${{ matrix.made }} ../${{ matrix.file }}
+      - uses: actions/upload-artifact@v7
+        with:
+          name: ${{ matrix.file }}
+          path: ${{ matrix.file }}
+          if-no-files-found: error
+
+  release:
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v8
+        with:
+          merge-multiple: true
+      - name: Make a draft release
+        run: gh release create "$TAG" Notepurr-mac.dmg Notepurr-windows.exe --draft --title "Notepurr $TAG" --generate-notes
+        env:
+          TAG: ${{ github.ref_name }}
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}

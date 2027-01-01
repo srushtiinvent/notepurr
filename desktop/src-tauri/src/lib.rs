@@ -26,7 +26,8 @@ pub fn run() {
         .invoke_handler(tauri::generate_handler![
             mouse_is_down,
             time_away,
-            tray::show_menu
+            tray::show_menu,
+            tray::set_asleep
         ])
         .setup(|app| {
             tray::add(app.handle())?;

@@ -16,7 +16,7 @@ She walks along the top of your Dock, sits down for a rest, and keeps you compan
 - **Can be picked up:** drag her anywhere, and she drops back down after a few seconds
 - **Stays out of full-screen apps**
 
-Right-click her, or use the cat in the menu bar, to hide her, make her stay put, start her at login, or quit.
+Right-click her, or use the cat in the menu bar, to hide her, put her to sleep, make her stay put, start her at login, or quit.
 
 ## Privacy
 

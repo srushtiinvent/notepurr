@@ -8,23 +8,37 @@ use tauri::{
 
 use tauri_plugin_autostart::ManagerExt;
 
-pub struct CatMenu(Menu<Wry>);
+pub struct CatMenu {
+    menu: Menu<Wry>,
+    sleep: MenuItem<Wry>,
+}
 
 /// Opens the same menu at the mouse when you right-click the cat.
 #[tauri::command]
 pub fn show_menu(window: WebviewWindow, menu: State<CatMenu>) -> tauri::Result<()> {
-    window.popup_menu(&menu.0)
+    window.popup_menu(&menu.menu)
+}
+
+/// Keeps the menu right when she falls asleep or wakes up.
+#[tauri::command]
+pub fn set_asleep(asleep: bool, menu: State<CatMenu>) -> tauri::Result<()> {
+    menu.sleep.set_text(if asleep {
+        "Wake cat up"
+    } else {
+        "Make cat sleep"
+    })
 }
 
 pub fn add(app: &AppHandle) -> tauri::Result<()> {
     let hide = MenuItem::with_id(app, "hide", "Hide cat", true, None::<&str>)?;
+    let sleep = MenuItem::with_id(app, "sleep", "Make cat sleep", true, None::<&str>)?;
     let stay = CheckMenuItem::with_id(app, "stay", "Stay put", true, false, None::<&str>)?;
     let at_login = app.autolaunch().is_enabled().unwrap_or(false);
     let login =
         CheckMenuItem::with_id(app, "login", "Start at login", true, at_login, None::<&str>)?;
     let line = PredefinedMenuItem::separator(app)?;
     let quit = MenuItem::with_id(app, "quit", "Quit Notepurr", true, None::<&str>)?;
-    let menu = Menu::with_items(app, &[&hide, &stay, &login, &line, &quit])?;
+    let menu = Menu::with_items(app, &[&hide, &sleep, &stay, &login, &line, &quit])?;
 
     let tray = TrayIconBuilder::new()
         .tooltip("Notepurr")
@@ -32,6 +46,7 @@ pub fn add(app: &AppHandle) -> tauri::Result<()> {
         .on_menu_event(move |app, event| {
             let result = match event.id().as_ref() {
                 "hide" => toggle_cat(app, &hide),
+                "sleep" => app.emit("toggle-sleep", ()),
                 "stay" => stay.is_checked().and_then(|on| app.emit("stay-put", on)),
                 "login" => start_at_login(app, &login),
                 "quit" => {
@@ -51,7 +66,7 @@ pub fn add(app: &AppHandle) -> tauri::Result<()> {
     let tray = tray.icon(tauri::include_image!("icons/32x32.png"));
 
     tray.build(app)?;
-    app.manage(CatMenu(menu));
+    app.manage(CatMenu { menu, sleep });
     Ok(())
 }
 

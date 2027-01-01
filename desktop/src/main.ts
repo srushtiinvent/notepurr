@@ -18,6 +18,7 @@ let heldUntil = 0; // she stays where you put her until this time
 let called: { x: number; y: number } | null = null; // where you clicked on the desktop
 let hidden = false; // hidden from the menu, so she does nothing at all
 let staying = false; // "Stay put" is on, so she never walks or drops
+let sentToSleep = false; // asleep because you asked, so only you can wake her
 let wake = () => {}; // ends the current rest early
 
 const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
@@ -84,9 +85,9 @@ async function walk(action: Action) {
   const end = last + action.duration;
   play(direction === 1 ? "walk" : "walkLeft");
 
-  while (performance.now() < end && !interrupted() && !staying) {
+  while (performance.now() < end && !interrupted() && !staying && !sentToSleep) {
     await sleep(MOVE_EVERY);
-    if (interrupted() || staying) break;
+    if (interrupted() || staying || sentToSleep) break;
     const now = performance.now();
     const next = walkStep(position.x, direction, now - last, floor.left, floor.right);
     last = now;
@@ -112,6 +113,19 @@ async function nap() {
   while (!interrupted() && (await timeAway()) >= SLEEP_AFTER) await pause(NAP_CHECK);
 }
 
+/** Sleeps, whatever you are doing, until you wake her from the menu or pick her up. */
+async function sleepUntilWoken() {
+  await land();
+  play("sleep");
+  while (sentToSleep && !interrupted()) await pause(60_000);
+}
+
+function setAsleep(asleep: boolean) {
+  if (sentToSleep === asleep) return;
+  sentToSleep = asleep;
+  void invoke("set_asleep", { asleep });
+}
+
 /** Hurries to the place you clicked, so that her paws end up there. */
 async function comeTo(point: { x: number; y: number }) {
   const floor = await findFloor();
@@ -123,16 +137,16 @@ async function comeTo(point: { x: number; y: number }) {
   play(goal.x >= position.x ? "walk" : "walkLeft", HURRY);
   let last = performance.now();
   let arrived = false;
-  while (!arrived && !interrupted()) {
+  while (!arrived && !interrupted() && !sentToSleep) {
     await sleep(MOVE_EVERY);
-    if (interrupted()) return;
+    if (interrupted() || sentToSleep) return;
     const now = performance.now();
     const next = stepTowards(position, goal, now - last);
     last = now;
     arrived = next.arrived;
     await moveTo(next.x, next.y);
   }
-  if (interrupted()) return;
+  if (interrupted() || sentToSleep) return;
   play("sit");
   await pause(STAY);
 }
@@ -164,7 +178,10 @@ async function live() {
   for (;;) {
     try {
       if (action.mood === "walk" && staying) action.mood = "sit";
-      if (action.mood === "walk") await walk(action);
+      if (sentToSleep) {
+        action.mood = "sleep";
+        await sleepUntilWoken();
+      } else if (action.mood === "walk") await walk(action);
       else if (action.mood === "sleep") await nap();
       else await sit(action);
       action = nextAction(action.mood, await timeAway());
@@ -203,6 +220,7 @@ canvas.addEventListener("mousedown", (event) => {
   if (event.button !== 0) return;
   heldUntil = performance.now() + STAY;
   called = null;
+  setAsleep(false);
   play("sit");
   wake();
   void watchDrag();
@@ -212,15 +230,17 @@ canvas.addEventListener("mousedown", (event) => {
 // Right-click her for the same menu as the menu bar icon. She waits while you choose.
 canvas.addEventListener("contextmenu", (event) => {
   event.preventDefault();
-  heldUntil = performance.now() + STAY;
-  called = null;
-  wake();
+  if (!sentToSleep) {
+    heldUntil = performance.now() + STAY;
+    called = null;
+    wake();
+  }
   void invoke("show_menu");
 });
 
 // Click the empty desktop and she comes to you.
 void listen<[number, number]>("desktop-click", ({ payload: [x, y] }) => {
-  if (hidden || staying) return;
+  if (hidden || staying || sentToSleep) return;
   called = { x, y };
   wake();
 });
@@ -228,6 +248,12 @@ void listen<[number, number]>("desktop-click", ({ payload: [x, y] }) => {
 // The menu bar icon.
 void listen<boolean>("cat-hidden", ({ payload }) => {
   hidden = payload;
+  called = null;
+  wake();
+});
+void listen("toggle-sleep", () => {
+  setAsleep(!sentToSleep);
+  heldUntil = 0;
   called = null;
   wake();
 });
