@@ -1,6 +1,6 @@
 [package]
 name = "notepurr"
-version = "0.2.3"
+version = "0.3.0"
 description = "A desktop cat who carries little notes to your friends"
 authors = ["Srushti Nerkar"]
 edition = "2024"
@@ -37,7 +37,7 @@ strip = true
 tauri-plugin-updater = "2"
 block2 = "0.6"
 objc2 = "0.6"
-objc2-app-kit = { version = "0.3", features = ["block2", "NSApplication", "NSEvent", "NSImage", "NSResponder", "NSScreen", "NSWindow"] }
+objc2-app-kit = { version = "0.3", features = ["block2", "NSApplication", "NSEvent", "NSImage", "NSResponder", "NSScreen", "NSTrackingArea", "NSView", "NSWindow"] }
 objc2-core-foundation = { version = "0.3", features = ["CFArray", "CFDictionary", "CFNumber", "CFString", "CFCGTypes"] }
 objc2-core-graphics = { version = "0.3", features = ["CGEventSource", "CGEventTypes", "CGGeometry", "CGWindow"] }
 objc2-foundation = { version = "0.3", features = ["NSData"] }

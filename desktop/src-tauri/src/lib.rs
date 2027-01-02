@@ -65,6 +65,7 @@ pub fn run() {
             {
                 macos::show_plain_dock_icon();
                 macos::stay_on_desktop(&window)?;
+                macos::watch_mouse(&window)?;
                 macos::watch_desktop_clicks(window);
             }
             #[cfg(windows)]

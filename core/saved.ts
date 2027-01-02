@@ -1,4 +1,5 @@
-// What Notepurr remembers between starts: her look, her name and your notes.
+// What Notepurr remembers between starts: her look, her size, her name and your notes.
+import { SIZES } from "./cat.ts";
 import { type Look, readLook } from "./looks.ts";
 
 export const NAME_LENGTH = 14;
@@ -13,6 +14,7 @@ export interface Note {
 
 export interface Saved {
   look: Look;
+  size: number; // one of SIZES
   name: string; // empty until you name her
   notes: Note[]; // newest first
 }
@@ -27,6 +29,7 @@ export function readSaved(saved: unknown): Saved {
   const notes = Array.isArray(from.notes) ? from.notes : [];
   return {
     look: readLook(from.look),
+    size: SIZES.find((size) => size === from.size) ?? 1,
     name: tidy(from.name, NAME_LENGTH),
     notes: notes
       .map((note) => ({

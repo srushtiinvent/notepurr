@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { fall, nextAction, SLEEP_AFTER, stepTowards, walkStep } from "./cat.ts";
+import { countTurns, fall, nextAction, SLEEP_AFTER, stepTowards, walkStep } from "./cat.ts";
 
 const always = (value: number) => () => value;
 
@@ -54,4 +54,21 @@ test("she lands exactly on the floor", () => {
   assert.equal(fall(100, 700, 0), 100);
   assert.equal(fall(100, 700, 1), 700);
   assert.equal(fall(100, 700, 5), 700);
+});
+
+test("a bigger cat takes bigger steps, so her paws do not slide", () => {
+  assert.equal(walkStep(0, 1, 100, 0, 900, 1.5).x, 1.5 * walkStep(0, 1, 100, 0, 900).x);
+});
+
+test("only real strokes back and forth count as petting", () => {
+  const turns = (...places: number[]) =>
+    [
+      countTurns(places.map((x, i) => ({ x, y: 50, time: i * 100 })), 176),
+      countTurns(places.map((y, i) => ({ x: 50, y, time: i * 100 })), 176),
+    ].join();
+  assert.equal(turns(), "0,0");
+  assert.equal(turns(0, 60, 120, 176), "0,0"); // passes by
+  assert.equal(turns(80, 100, 75, 105, 80, 100, 70), "0,0"); // wobbles
+  assert.equal(turns(20, 80, 140, 90), "1,1"); // comes in and turns back
+  assert.equal(turns(30, 60, 90, 120, 90, 60, 30, 60, 90, 120, 60), "3,3");
 });

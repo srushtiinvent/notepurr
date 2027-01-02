@@ -457,6 +457,7 @@ h2 {
 
 /* Settings */
 .switch,
+.size,
 #update {
   display: flex;
   align-items: center;
@@ -479,6 +480,48 @@ h2 {
   margin-top: 6px;
   color: #6b5a48;
   font: 700 13px/1.2 "Nunito", system-ui, sans-serif;
+}
+
+.size label {
+  margin-right: auto;
+}
+
+.face {
+  flex: none;
+  width: 56px;
+  height: 58px;
+}
+
+.size label + .face {
+  width: 28px;
+  height: 29px;
+  image-rendering: auto;
+}
+
+/* A line with five stops. The paw moves from stop to stop. */
+#size {
+  appearance: none;
+  -webkit-appearance: none;
+  width: 127px;
+  height: 27px;
+  margin: 0 12px;
+  background:
+    repeating-linear-gradient(90deg, var(--ink) 0 3px, transparent 3px 25px) center / 103px 13px no-repeat,
+    linear-gradient(var(--ink), var(--ink)) center / 103px 3px no-repeat;
+  cursor: pointer;
+}
+
+#size::-webkit-slider-thumb {
+  appearance: none;
+  -webkit-appearance: none;
+  width: 27px;
+  height: 27px;
+  border: 3px solid var(--ink);
+  background: #fff url("./assets/paw-dark.png") center / 16px 14px no-repeat;
+}
+
+#size:hover::-webkit-slider-thumb {
+  background-color: #ffdfe5;
 }
 
 #update:hover {

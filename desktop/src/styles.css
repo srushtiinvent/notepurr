@@ -12,6 +12,27 @@ body {
   display: block;
   width: 100%;
   height: 100%;
+  object-fit: contain;
+  object-position: bottom;
   image-rendering: pixelated;
   cursor: grab;
+}
+
+/* Hearts float up beside her while you pet her. She is 88 pixels wide, so 1vw is almost one. */
+.heart {
+  position: absolute;
+  top: 34%;
+  width: 10.2vw;
+  pointer-events: none;
+  animation: float 1.4s steps(14) forwards;
+}
+
+@keyframes float {
+  70% {
+    opacity: 1;
+  }
+  to {
+    top: 2%;
+    opacity: 0;
+  }
 }

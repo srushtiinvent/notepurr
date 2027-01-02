@@ -58,19 +58,21 @@ WIDTH, HEIGHT = 41, len(HALF)
 
 
 def face(eyes="open"):
-    """eyes: "logo" (black), "open" (the app colours them) or "closed"."""
+    """eyes: "logo" (black), "open" (the app colours them), "closed" or "happy"."""
     rows = [list(half + half[-2::-1]) for half in HALF]
-    if eyes != "closed":
+    shut = eyes in ("closed", "happy")
+    if not shut:
         rows[17][27], rows[17][26] = "K", "H"  # both eyes catch light on the same side
     if eyes == "open":
         for x, y in ((12, 17), (12, 18), (15, 18), (13, 19), (14, 19), (15, 19)):
             rows[y][x], rows[y][40 - x] = "L", "R"
-    if eyes != "closed":
+    if not shut:
         return rows
+    curve = (18, 19, 20, 20, 19, 18) if eyes == "closed" else (20, 19, 18, 18, 19, 20)
     for side in (1, -1):
         for y in range(16, 21):
             for x in range(10, 17):
                 rows[y][20 + side * (x - 20)] = "W"
-        for x, y in ((11, 18), (12, 19), (13, 20), (14, 20), (15, 19), (16, 18)):
+        for x, y in enumerate(curve, 11):
             rows[y][20 + side * (x - 20)] = "K"
     return rows

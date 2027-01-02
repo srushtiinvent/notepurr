@@ -329,7 +329,8 @@ def sleep(breath, z, new=Frame):
 def rows(new=Frame):
     """Every frame she has. `new` starts a frame, so that outfits.py can dress her."""
     return {
-        "sit": [sit(new=new), sit(sway=-2, new=new), sit(sway=2, new=new), sit("closed", new=new)],
+        "sit": [sit(new=new), sit(sway=-2, new=new), sit(sway=2, new=new), sit("closed", new=new),
+                *(sit("happy", sway, new) for sway in (0, -3, 3))],  # while you pet her
         "walk": [walk(i / 8, new) for i in range(8)],
         "sleep": [sleep(0, None, new), sleep(1, 0, new), sleep(2, 1, new), sleep(1, 2, new)],
         "walkLeft": [walk_left(i / 8, new) for i in range(8)],

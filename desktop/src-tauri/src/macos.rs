@@ -3,9 +3,12 @@
 use std::ptr::NonNull;
 
 use block2::RcBlock;
-use objc2::{AnyThread, MainThreadMarker};
+use objc2::{
+    AnyThread, DefinedClass, MainThreadMarker, MainThreadOnly, define_class, msg_send, rc::Retained,
+};
 use objc2_app_kit::{
-    NSApplication, NSEvent, NSEventMask, NSImage, NSScreen, NSWindow, NSWindowCollectionBehavior,
+    NSApplication, NSEvent, NSEventMask, NSImage, NSScreen, NSTrackingArea, NSTrackingAreaOptions,
+    NSWindow, NSWindowCollectionBehavior,
 };
 use objc2_core_foundation::{
     CFDictionary, CFNumber, CFRetained, CFString, CGPoint, CGRect, CGSize,
@@ -15,7 +18,7 @@ use objc2_core_graphics::{
     CGRectMakeWithDictionaryRepresentation, CGWindowListCopyWindowInfo, CGWindowListOption,
     kCGNullWindowID, kCGWindowAlpha, kCGWindowBounds, kCGWindowLayer, kCGWindowOwnerName,
 };
-use objc2_foundation::NSData;
+use objc2_foundation::{NSData, NSObject};
 use tauri::{Emitter, WebviewWindow};
 
 /// Clicking the wallpaper slides every window off the screen. This keeps the cat where she is.
@@ -61,6 +64,58 @@ pub fn watch_desktop_clicks(window: WebviewWindow) {
     );
     // Keep watching for as long as the app runs.
     std::mem::forget(monitor);
+}
+
+define_class!(
+    // SAFETY: NSObject has no rules for subclasses, and this one does not implement Drop.
+    #[unsafe(super(NSObject))]
+    #[thread_kind = MainThreadOnly]
+    #[ivars = WebviewWindow]
+    struct MouseWatcher;
+
+    impl MouseWatcher {
+        #[unsafe(method(mouseMoved:))]
+        fn mouse_moved(&self, event: &NSEvent) {
+            let window = event.window(self.mtm());
+            let Some(view) = window.and_then(|window| window.contentView()) else {
+                return;
+            };
+            // macOS measures from the bottom, web pages from the top.
+            let point = event.locationInWindow();
+            let place = (point.x, view.frame().size.height - point.y);
+            let _ = self.ivars().emit("mouse-over", place);
+        }
+    }
+);
+
+/// Tells the cat when the mouse moves over her, even while you use another app, so that you can
+/// pet her. Nothing is sent when the mouse is anywhere else.
+pub fn watch_mouse(window: &WebviewWindow) -> tauri::Result<()> {
+    let ns_window = window.ns_window()?.cast::<NSWindow>();
+    // SAFETY: Tauri gives us its live NSWindow, and setup runs on the main thread.
+    let ns_window = unsafe { &*ns_window };
+    let (Some(view), Some(main_thread)) = (ns_window.contentView(), MainThreadMarker::new()) else {
+        return Ok(());
+    };
+    let watcher = MouseWatcher::alloc(main_thread).set_ivars(window.clone());
+    // SAFETY: NSObject's init has this signature.
+    let watcher: Retained<MouseWatcher> = unsafe { msg_send![super(watcher), init] };
+    // SAFETY: the watcher answers `mouseMoved:`, the only message these options ask for.
+    let area = unsafe {
+        NSTrackingArea::initWithRect_options_owner_userInfo(
+            NSTrackingArea::alloc(),
+            CGRect::default(),
+            NSTrackingAreaOptions::MouseMoved
+                | NSTrackingAreaOptions::ActiveAlways
+                | NSTrackingAreaOptions::InVisibleRect,
+            Some(&watcher),
+            None,
+        )
+    };
+    view.addTrackingArea(&area);
+    // The area does not keep its watcher alive, so it stays for as long as the app runs.
+    std::mem::forget(watcher);
+    Ok(())
 }
 
 /// Only asks how long ago the last input was, never what it was.

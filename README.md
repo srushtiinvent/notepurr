@@ -12,6 +12,7 @@ She walks along the top of your Dock, sits down for a rest, and keeps you compan
 
 - **Walks and sits** along the bottom of your screen, turning around at the edges
 - **Comes when you call:** click an empty part of the desktop and she hurries over
+- **Purrs when you pet her:** stroke her back and forth with the mouse, without clicking, and hearts float up
 - **Naps** when you have been away for 5 minutes, and wakes up when you come back
 - **Can be picked up:** drag her anywhere, and she drops back down after a few seconds
 - **Stays out of full-screen apps**
@@ -26,12 +27,13 @@ Click her icon to open it.
 
 - **Name her:** click the ledge under her window
 - **Dress her up:** the wardrobe has 8 plush outfits, 5 patterns, 5 fur colours, and a colour for each eye. She changes on your desktop right away
+- **Make her smaller or bigger:** slide the paw in Settings
 - **Leave yourself notes:** click the cork board
 - **Let her out** on the desktop or call her in: click the rug
 
 ## Privacy
 
-Notepurr needs no account and no special permissions. Her name, her look and your notes are saved in a file on your computer and never leave it. Once a day she asks GitHub whether there is a new version, and that is the only time she uses the internet. To know when to nap, she checks how long ago you last used the keyboard or mouse, never what you typed. To know when you call her, she checks where you clicked and whether a window is there.
+Notepurr needs no account and no special permissions. Her name, her look, her size and your notes are saved in a file on your computer and never leave it. Once a day she asks GitHub whether there is a new version, and that is the only time she uses the internet. To know when to nap, she checks how long ago you last used the keyboard or mouse, never what you typed. To know when you call her, she checks where you clicked and whether a window is there. To know when you pet her, she notices the mouse while it is over her.
 
 ## Run it yourself
 
@@ -47,7 +49,7 @@ pnpm tauri dev
 To build the app, run `pnpm tauri build --bundles app`. To run the tests:
 
 ```sh
-pnpm test                      # how she behaves, her colours and what she remembers
+pnpm test                      # how she behaves, petting, her colours and what she remembers
 cd src-tauri && cargo test     # which clicks count as the desktop, and the saved file
 ```
 
@@ -68,6 +70,7 @@ cd src-tauri && cargo test     # which clicks count as the desktop, and the save
 ## What comes next
 
 - [x] Outfits, patterns, fur and eye colours
+- [x] Petting, and five sizes
 - [ ] Visits: send your cat to a friend's screen with a little note. She will always ask before coming in
 
 Made by [Srushti Nerkar](https://github.com/srushtiinvent), inspired by a real cat.

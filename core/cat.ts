@@ -10,7 +10,10 @@ export interface Action {
   duration: number; // milliseconds
 }
 
-// Matches her steps: one full stride covers about 44 pixels in 880 ms.
+// How big she can be, where 1 is her normal size. In between these her pixels would look uneven.
+export const SIZES: readonly number[] = [0.5, 0.75, 1, 1.25, 1.5];
+
+// Matches her steps at her normal size: one full stride covers about 44 pixels in 880 ms.
 export const WALK_SPEED = 50; // pixels per second
 export const HURRY = 2.5; // how much faster she goes when you call her
 
@@ -43,9 +46,10 @@ export function walkStep(
   elapsed: number,
   left: number,
   right: number,
+  scale = 1, // a bigger cat takes bigger steps
 ): { x: number; direction: Direction } {
   // After the laptop wakes up, elapsed can be huge. Never jump far.
-  const next = x + (direction * WALK_SPEED * Math.min(elapsed, 100)) / 1000;
+  const next = x + (direction * WALK_SPEED * scale * Math.min(elapsed, 100)) / 1000;
   if (next <= left) return { x: left, direction: 1 };
   if (next >= right) return { x: right, direction: -1 };
   return { x: next, direction };
@@ -56,11 +60,12 @@ export function stepTowards(
   from: { x: number; y: number },
   to: { x: number; y: number },
   elapsed: number,
+  scale = 1,
 ): { x: number; y: number; arrived: boolean } {
   const dx = to.x - from.x;
   const dy = to.y - from.y;
   const distance = Math.hypot(dx, dy);
-  const reach = (WALK_SPEED * HURRY * Math.min(elapsed, 100)) / 1000;
+  const reach = (WALK_SPEED * HURRY * scale * Math.min(elapsed, 100)) / 1000;
   if (distance <= reach) return { ...to, arrived: true };
   return {
     x: from.x + (dx / distance) * reach,
@@ -73,4 +78,33 @@ export function stepTowards(
 export function fall(from: number, floor: number, progress: number): number {
   const p = Math.min(1, Math.max(0, progress));
   return from + (floor - from) * p * p;
+}
+
+export interface Touch {
+  x: number;
+  y: number;
+  time: number; // milliseconds
+}
+
+export const TOUCH_MEMORY = 2_000; // how long a touch counts, in milliseconds
+export const TURNS_TO_START = 3; // back and forth, and back and forth again
+
+/** How often the mouse turned around after a real stroke over her. Small wobbles do not count. */
+export function countTurns(touches: Touch[], width: number): number {
+  const turns = (places: number[]) => {
+    let far = places[0]; // where this stroke has got to
+    let direction = 0;
+    let count = 0;
+    for (const at of places) {
+      const moved = at - far;
+      if (moved * direction > 0) far = at;
+      else if (Math.abs(moved) >= width / 4) {
+        if (direction) count += 1;
+        direction = Math.sign(moved);
+        far = at;
+      }
+    }
+    return count;
+  };
+  return Math.max(turns(touches.map(({ x }) => x)), turns(touches.map(({ y }) => y)));
 }

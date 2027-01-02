@@ -1,6 +1,7 @@
 // The window where you name her, dress her up and write notes.
 import { invoke } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
+import { SIZES } from "../../core/cat.ts";
 import { EYES, FURS, type Look, OUTFITS, PATTERNS, surprise } from "../../core/looks.ts";
 import {
   MOST_NOTES, NAME_LENGTH, nextPaper, type Note, NOTE_LENGTH, readSaved, tidy,
@@ -111,7 +112,7 @@ async function showLook() {
     square.setAttribute("aria-checked", String(chosen));
   }
   await dress(saved.look);
-  drawFace(find<HTMLCanvasElement>("#preview"));
+  document.querySelectorAll<HTMLCanvasElement>("#preview, .face").forEach(drawFace);
 }
 
 function wear(look: Look) {
@@ -228,6 +229,20 @@ noteList.append(...notes.map(({ paper }) => paper));
 // Notes can only be measured while the board is open.
 find("#cork").addEventListener("click", () => notes.forEach(({ fit }) => fit()));
 
+// Her size on the desktop. She changes while you slide.
+
+const size = find<HTMLInputElement>("#size");
+function showSize() {
+  size.setAttribute("aria-valuetext", `${saved.size * 100}%`);
+}
+size.max = String(SIZES.length - 1);
+size.value = String(SIZES.indexOf(saved.size));
+size.addEventListener("input", () => {
+  saved.size = SIZES[Number(size.value)];
+  showSize();
+  save();
+});
+
 // Settings, and whether she is out. The menu can change these too.
 
 interface Settings {
@@ -260,6 +275,7 @@ find("#update").addEventListener("click", () => void invoke("update"));
 void listen("settings-changed", showSettings);
 
 showName();
+showSize();
 countNotes();
 play("sit");
 void showLook();

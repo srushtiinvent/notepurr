@@ -33,6 +33,10 @@ const ANIMATIONS = {
     row: 0,
     steps: [[0, 900], [1, 450], [0, 450], [2, 450], [0, 1400], [3, 140]],
   },
+  purr: {
+    row: 0,
+    steps: [[4, 300], [5, 300], [4, 300], [6, 300]],
+  },
   walk: { row: 1, steps: STRIDE },
   sleep: {
     row: 2,

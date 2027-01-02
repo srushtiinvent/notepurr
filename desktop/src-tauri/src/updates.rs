@@ -120,7 +120,10 @@ fn look(app: &AppHandle) -> Result<bool> {
 async fn ask(app: &AppHandle) -> Result<Option<Update>> {
     let updater = app
         .updater_builder()
-        .timeout(Duration::from_secs(15))
+        .timeout(Duration::from_secs(30))
+        // GitHub has four download servers that share this time. Without it, one that does not
+        // answer uses up all the time, and the others are never tried.
+        .configure_client(|client| client.connect_timeout(Duration::from_secs(12)))
         .build()?;
     let mut found = updater.check().await?;
     if let Some(update) = &mut found {
